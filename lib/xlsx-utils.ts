@@ -1,0 +1,204 @@
+import * as XLSX from "xlsx"
+import { type DayRecord, type FoodItem, uid, type Store, dayTotals } from "./keto-data"
+
+// Mapea encabezados flexibles a campos
+function pick(row: Record<string, unknown>, keys: string[]): unknown {
+  for (const k of Object.keys(row)) {
+    const norm = k.toString().trim().toLowerCase()
+    for (const key of keys) {
+      if (norm === key.toLowerCase() || norm.includes(key.toLowerCase())) {
+        return row[k]
+      }
+    }
+  }
+  return undefined
+}
+
+function num(v: unknown): number {
+  if (v == null || v === "") return 0
+  const n = typeof v === "number" ? v : Number(String(v).replace(",", "."))
+  return Number.isFinite(n) ? n : 0
+}
+
+export type ParsedImport = {
+  items: FoodItem[]
+  water: number
+  steps: number
+  notes: string
+  supplements: { magnesio: boolean; omega3Almuerzo: boolean; omega3Cena: boolean }
+}
+
+// Parsea un archivo xlsx y extrae alimentos + metadatos
+export async function parseXlsx(file: File): Promise<ParsedImport> {
+  const buf = await file.arrayBuffer()
+  const wb = XLSX.read(buf, { type: "array" })
+  const items: FoodItem[] = []
+  let water = 0
+  let steps = 0
+  let notes = ""
+  const supplements = { magnesio: false, omega3Almuerzo: false, omega3Cena: false }
+
+  for (const sheetName of wb.SheetNames) {
+    const sheet = wb.Sheets[sheetName]
+    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" })
+    for (const row of rows) {
+      const name = pick(row, ["Alimento", "Comida", "Food", "Nombre"])
+      if (name && String(name).trim()) {
+        items.push({
+          id: uid(),
+          name: String(name).trim(),
+          qty: num(pick(row, ["Cantidad", "Qty", "Gramos", "g"])),
+          kcal: num(pick(row, ["Calorías", "Calorias", "Kcal", "Calories"])),
+          protein: num(pick(row, ["Proteína", "Proteina", "Protein", "Prot"])),
+          fat: num(pick(row, ["Grasa", "Fat", "Grasas"])),
+          carbs: num(pick(row, ["Carbs netos", "Carbs", "Carbohidratos", "Net carbs"])),
+        })
+      }
+      // metadatos (filas tipo clave/valor)
+      const aguaVal = pick(row, ["Agua", "Water", "Hidratación"])
+      if (aguaVal !== undefined && aguaVal !== "") water = Math.max(water, num(aguaVal))
+      const pasosVal = pick(row, ["Pasos", "Steps"])
+      if (pasosVal !== undefined && pasosVal !== "") steps = Math.max(steps, num(pasosVal))
+      const notaVal = pick(row, ["Notas", "Nota", "Notes", "Observaciones"])
+      if (notaVal && String(notaVal).trim()) notes = String(notaVal).trim()
+      const mag = pick(row, ["Magnesio"])
+      if (isTrue(mag)) supplements.magnesio = true
+      const o3a = pick(row, ["Omega-3 almuerzo", "Omega3 almuerzo", "Omega almuerzo"])
+      if (isTrue(o3a)) supplements.omega3Almuerzo = true
+      const o3c = pick(row, ["Omega-3 cena", "Omega3 cena", "Omega cena"])
+      if (isTrue(o3c)) supplements.omega3Cena = true
+    }
+  }
+
+  return { items, water, steps, notes, supplements }
+}
+
+function isTrue(v: unknown): boolean {
+  if (v === true) return true
+  const s = String(v).trim().toLowerCase()
+  return s === "si" || s === "sí" || s === "x" || s === "true" || s === "1" || s === "ok"
+}
+
+// Exporta todo el store a un archivo xlsx
+export function exportStore(store: Store): void {
+  const wb = XLSX.utils.book_new()
+
+  // Hoja resumen por día
+  const resumen = Object.values(store)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((rec) => {
+      const t = dayTotals(rec)
+      return {
+        Fecha: rec.date,
+        Calorías: Math.round(t.kcal),
+        Proteína: Math.round(t.protein),
+        Grasa: Math.round(t.fat),
+        "Carbs netos": Math.round(t.carbs * 10) / 10,
+        Agua: rec.water,
+        Pasos: rec.steps,
+        Magnesio: rec.supplements.magnesio ? "Sí" : "No",
+        "Omega-3 almuerzo": rec.supplements.omega3Almuerzo ? "Sí" : "No",
+        "Omega-3 cena": rec.supplements.omega3Cena ? "Sí" : "No",
+        Notas: rec.notes,
+      }
+    })
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumen), "Resumen")
+
+  // Hoja de detalle de alimentos
+  const detalle: Record<string, unknown>[] = []
+  Object.values(store)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .forEach((rec) => {
+      rec.meals.forEach((meal) => {
+        meal.items.forEach((it) => {
+          detalle.push({
+            Fecha: rec.date,
+            Ventana: meal.window,
+            Alimento: it.name,
+            Cantidad: it.qty,
+            Calorías: it.kcal,
+            Proteína: it.protein,
+            Grasa: it.fat,
+            "Carbs netos": it.carbs,
+          })
+        })
+      })
+    })
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detalle), "Alimentos")
+
+  XLSX.writeFile(wb, `keto-daniel-${new Date().toISOString().slice(0, 10)}.xlsx`)
+}
+
+// Importa un xlsx con historial completo (hoja Resumen + Alimentos) al store
+export async function importHistorial(file: File, store: Store): Promise<Store> {
+  const buf = await file.arrayBuffer()
+  const wb = XLSX.read(buf, { type: "array" })
+  const next: Store = { ...store }
+
+  // Agrupa alimentos por fecha desde hoja "Alimentos" si existe
+  const alimentosSheet = wb.Sheets["Alimentos"] || wb.Sheets[wb.SheetNames.find((n) => /aliment/i.test(n)) || ""]
+  if (alimentosSheet) {
+    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(alimentosSheet, { defval: "" })
+    for (const row of rows) {
+      const fecha = String(pick(row, ["Fecha", "Date"]) || "").trim()
+      if (!fecha) continue
+      if (!next[fecha]) {
+        next[fecha] = {
+          date: fecha,
+          meals: [],
+          water: 0,
+          steps: 0,
+          supplements: { magnesio: false, omega3Almuerzo: false, omega3Cena: false },
+          notes: "",
+        }
+      }
+      const ventana = String(pick(row, ["Ventana", "Window"]) || "almuerzo").trim() || "almuerzo"
+      let meal = next[fecha].meals.find((m) => m.window === ventana)
+      if (!meal) {
+        meal = { id: uid(), photo: null, window: ventana, items: [] }
+        next[fecha].meals.push(meal)
+      }
+      const name = pick(row, ["Alimento", "Comida"])
+      if (name && String(name).trim()) {
+        meal.items.push({
+          id: uid(),
+          name: String(name).trim(),
+          qty: num(pick(row, ["Cantidad"])),
+          kcal: num(pick(row, ["Calorías", "Calorias", "Kcal"])),
+          protein: num(pick(row, ["Proteína", "Proteina"])),
+          fat: num(pick(row, ["Grasa"])),
+          carbs: num(pick(row, ["Carbs netos", "Carbs"])),
+        })
+      }
+    }
+  }
+
+  // Metadatos desde hoja "Resumen"
+  const resumenSheet = wb.Sheets["Resumen"] || wb.Sheets[wb.SheetNames.find((n) => /resumen/i.test(n)) || ""]
+  if (resumenSheet) {
+    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(resumenSheet, { defval: "" })
+    for (const row of rows) {
+      const fecha = String(pick(row, ["Fecha", "Date"]) || "").trim()
+      if (!fecha) continue
+      if (!next[fecha]) {
+        next[fecha] = {
+          date: fecha,
+          meals: [],
+          water: 0,
+          steps: 0,
+          supplements: { magnesio: false, omega3Almuerzo: false, omega3Cena: false },
+          notes: "",
+        }
+      }
+      next[fecha].water = num(pick(row, ["Agua"]))
+      next[fecha].steps = num(pick(row, ["Pasos"]))
+      const notas = pick(row, ["Notas"])
+      if (notas && String(notas).trim()) next[fecha].notes = String(notas).trim()
+      next[fecha].supplements.magnesio = isTrue(pick(row, ["Magnesio"]))
+      next[fecha].supplements.omega3Almuerzo = isTrue(pick(row, ["Omega-3 almuerzo", "Omega almuerzo"]))
+      next[fecha].supplements.omega3Cena = isTrue(pick(row, ["Omega-3 cena", "Omega cena"]))
+    }
+  }
+
+  return next
+}
