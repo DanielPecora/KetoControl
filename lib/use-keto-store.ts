@@ -9,19 +9,23 @@ import {
   saveStore,
 } from "./keto-data"
 
-export function useKetoStore() {
+export function useKetoStore(profileId: string) {
   const [store, setStore] = useState<Store>({})
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    setStore(loadStore())
+    setReady(false)
+    setStore(loadStore(profileId))
     setReady(true)
-  }, [])
+  }, [profileId])
 
-  const persist = useCallback((next: Store) => {
-    setStore(next)
-    saveStore(next)
-  }, [])
+  const persist = useCallback(
+    (next: Store) => {
+      setStore(next)
+      saveStore(profileId, next)
+    },
+    [profileId],
+  )
 
   const getDay = useCallback(
     (date: string): DayRecord => store[date] ?? emptyDay(date),
@@ -33,11 +37,11 @@ export function useKetoStore() {
       setStore((prev) => {
         const current = prev[date] ?? emptyDay(date)
         const next = { ...prev, [date]: updater(current) }
-        saveStore(next)
+        saveStore(profileId, next)
         return next
       })
     },
-    [],
+    [profileId],
   )
 
   return { store, ready, getDay, updateDay, persist }

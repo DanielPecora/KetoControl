@@ -63,6 +63,32 @@ export const EATING_WINDOWS = [
   { key: "cena", label: "Cena", time: "22–23h" },
 ] as const
 
+// ---------- evolución física (semana a semana) ----------
+
+// medidas corporales que se pueden registrar (cm)
+export const MEASURE_FIELDS = [
+  { key: "cintura", label: "Cintura" },
+  { key: "pecho", label: "Pecho" },
+  { key: "cadera", label: "Cadera" },
+  { key: "brazo", label: "Brazo" },
+  { key: "muslo", label: "Muslo" },
+  { key: "cuello", label: "Cuello" },
+] as const
+
+export type MeasureKey = (typeof MEASURE_FIELDS)[number]["key"]
+
+export type ProgressEntry = {
+  id: string
+  date: string // YYYY-MM-DD del registro
+  week: number // semana del plan
+  weight: number // kg (0 = sin dato)
+  photo: string | null // dataURL
+  measures: Partial<Record<MeasureKey, number>>
+  energy?: number // energía 1-10
+  exercise?: string // ejercicio de la semana
+  notes?: string // cómo te sentiste
+}
+
 // ---------- utilidades de fecha ----------
 
 export function toISODate(d: Date): string {
@@ -207,25 +233,28 @@ export function magnesioDosis(week: number): string {
 
 // ---------- persistencia ----------
 
-const STORAGE_KEY = "keto-daniel-v1"
-
 export type Store = Record<string, DayRecord>
 
-export function loadStore(): Store {
+// clave de almacenamiento por persona (perfil "daniel" mantiene la clave histórica)
+export function storeKeyFor(profileId: string): string {
+  return `keto-${profileId}-v1`
+}
+
+export function loadStore(profileId: string): Store {
   if (typeof window === "undefined") return {}
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return seedStore()
+    const raw = localStorage.getItem(storeKeyFor(profileId))
+    if (!raw) return profileId === "daniel" ? seedStore() : {}
     return JSON.parse(raw) as Store
   } catch {
     return {}
   }
 }
 
-export function saveStore(store: Store): void {
+export function saveStore(profileId: string, store: Store): void {
   if (typeof window === "undefined") return
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store))
+    localStorage.setItem(storeKeyFor(profileId), JSON.stringify(store))
   } catch {
     // ignore
   }
@@ -244,6 +273,33 @@ export function emptyDay(date: string): DayRecord {
 
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10)
+}
+
+// ---------- persistencia de evolución física ----------
+
+export function progressKeyFor(profileId: string): string {
+  return `keto-${profileId}-progress-v1`
+}
+
+export function loadProgress(profileId: string): ProgressEntry[] {
+  if (typeof window === "undefined") return []
+  try {
+    const raw = localStorage.getItem(progressKeyFor(profileId))
+    if (!raw) return []
+    const arr = JSON.parse(raw) as ProgressEntry[]
+    return Array.isArray(arr) ? arr : []
+  } catch {
+    return []
+  }
+}
+
+export function saveProgress(profileId: string, entries: ProgressEntry[]): void {
+  if (typeof window === "undefined") return
+  try {
+    localStorage.setItem(progressKeyFor(profileId), JSON.stringify(entries))
+  } catch {
+    // ignore (cuota de almacenamiento)
+  }
 }
 
 // datos precargados del Día 1
@@ -279,6 +335,6 @@ function seedStore(): Store {
     ],
   }
   const store: Store = { "2026-06-24": day1 }
-  saveStore(store)
+  saveStore("daniel", store)
   return store
 }

@@ -1,16 +1,10 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { Download, Upload, User } from "lucide-react"
+import { Download, Upload, User, Target } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  type Store,
-  PROFILE,
-  TARGETS,
-  PLAN_WEEKS,
-  planWeek,
-  planDayNumber,
-} from "@/lib/keto-data"
+import { type Store, PLAN_WEEKS, planWeek, planDayNumber } from "@/lib/keto-data"
+import { PLAN_META, PROFILE_ROWS, GOAL_S12, GOAL_FINAL, MACRO_TARGETS } from "@/lib/plan-data"
 import { exportStore, importHistorial } from "@/lib/xlsx-utils"
 
 type Props = {
@@ -24,7 +18,6 @@ export function TabPerfil({ store, today, onImport }: Props) {
   const [msg, setMsg] = useState<string | null>(null)
   const week = planWeek(today)
   const dayNum = planDayNumber(today)
-  const imc = PROFILE.peso / (PROFILE.altura * PROFILE.altura)
 
   function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -43,9 +36,9 @@ export function TabPerfil({ store, today, onImport }: Props) {
           <User className="size-7" />
         </div>
         <div>
-          <h1 className="text-lg font-bold">{PROFILE.nombre}</h1>
+          <h1 className="text-lg font-bold">{PLAN_META.titulo}</h1>
           <p className="text-sm text-muted-foreground">
-            {PROFILE.edad} años · {PROFILE.peso} kg · {PROFILE.altura} m · IMC {imc.toFixed(1)}
+            Nutricionista: {PLAN_META.nutricionista} · inicio {PLAN_META.inicio}
           </p>
         </div>
       </header>
@@ -55,41 +48,50 @@ export function TabPerfil({ store, today, onImport }: Props) {
         <Stat label="Día del plan" value={`${dayNum}`} />
       </section>
 
+      {/* Datos personales */}
       <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Objetivos diarios</h2>
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          <Target label="Calorías" value={`${TARGETS.kcal} kcal`} />
-          <Target label="Proteína" value={`${TARGETS.protein} g`} />
-          <Target label="Grasa" value={`${TARGETS.fat} g`} />
-          <Target label="Carbs netos" value={`${TARGETS.carbs} g`} />
-          <Target label="Pasos" value="10.000 / día" />
-          <Target label="Agua" value="2–3 L / día" />
+        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Datos personales</h2>
+        <div className="flex flex-col">
+          {PROFILE_ROWS.map((r) => (
+            <div key={r.label} className="flex justify-between gap-3 border-b border-border/50 py-2 text-sm last:border-0">
+              <span className="text-muted-foreground">{r.label}</span>
+              <span className="text-right font-medium text-foreground">{r.value}</span>
+            </div>
+          ))}
         </div>
       </section>
 
+      {/* Objetivos de peso */}
       <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Protocolo de suplementos</h2>
-        <ul className="space-y-2 text-sm">
-          <li className="rounded-lg bg-background p-3">
-            <span className="font-medium text-foreground">Magnesio</span>
-            <p className="text-muted-foreground">Semanas 1–4: 2 comprimidos con cena · Semanas 5–12: 1 comprimido con cena</p>
-          </li>
-          <li className="rounded-lg bg-background p-3">
-            <span className="font-medium text-foreground">Omega-3</span>
-            <p className="text-muted-foreground">1 con almuerzo + 1 con cena (todas las semanas)</p>
-          </li>
-        </ul>
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+          <Target className="size-4" /> Objetivos de peso
+        </h2>
+        <div className="flex items-center justify-between gap-2 text-center">
+          <Goal label="Actual" value="122 kg" />
+          <span className="text-muted-foreground">→</span>
+          <Goal label="Semana 12" value={GOAL_S12} tone="warning" />
+          <span className="text-muted-foreground">→</span>
+          <Goal label="Meta final" value={GOAL_FINAL} tone="success" />
+        </div>
       </section>
 
+      {/* Objetivos diarios */}
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Objetivos diarios</h2>
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          {MACRO_TARGETS.map((t) => (
+            <div key={t.macro} className="rounded-lg bg-background p-2.5">
+              <p className="text-xs text-muted-foreground">{t.macro}</p>
+              <p className="font-semibold tabular-nums">{t.objetivo}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Datos / backup */}
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Datos</h2>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".xlsx,.xls"
-          onChange={handleImport}
-          className="hidden"
-        />
+        <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={handleImport} className="hidden" />
         <div className="flex flex-col gap-2">
           <Button onClick={() => exportStore(store)} className="w-full">
             <Download className="size-4" /> Exportar todo (.xlsx)
@@ -117,11 +119,12 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function Target({ label, value }: { label: string; value: string }) {
+function Goal({ label, value, tone = "muted" }: { label: string; value: string; tone?: "muted" | "warning" | "success" }) {
+  const color = tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-foreground"
   return (
-    <div className="rounded-lg bg-background p-2.5">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="font-semibold tabular-nums">{value}</p>
+    <div className="flex-1">
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className={`text-sm font-bold tabular-nums ${color}`}>{value}</p>
     </div>
   )
 }

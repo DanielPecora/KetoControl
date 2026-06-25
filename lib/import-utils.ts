@@ -254,3 +254,76 @@ export async function parseImportFile(file: File): Promise<ParsedImport> {
 export function isImageFile(file: File): boolean {
   return file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(file.name)
 }
+
+// ---------- recetas ----------
+export type ParsedRecipe = {
+  name: string
+  servings: number
+  instructions: string
+  items: FoodItem[]
+}
+
+function detectServings(text: string): number {
+  const m = text.match(/(?:rinde|porciones?|raciones|servings|yield)\D{0,6}(\d+)/i) || text.match(/(\d+)\s*porciones/i)
+  return m ? Math.max(1, parseInt(m[1], 10)) : 0
+}
+
+function detectRecipeName(text: string): string {
+  for (const raw of text.split(/\r?\n/)) {
+    let line = raw.trim()
+    if (!line) continue
+    if (line.includes("|")) continue // fila de tabla
+    if (/^[-*•\d]/.test(line)) continue // viñeta o número
+    if (/^(receta|nombre|t[ií]tulo)\s*[:=]/i.test(line)) {
+      return line.replace(/^(receta|nombre|t[ií]tulo)\s*[:=]\s*/i, "").trim()
+    }
+    line = line.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim() // encabezado markdown
+    if (line.length >= 2 && !/\d{2,}/.test(line)) return line
+  }
+  return ""
+}
+
+// Interpreta una receta desde texto pegado de Claude (JSON, tabla o lista)
+export function parseClaudeRecipe(text: string): ParsedRecipe {
+  const trimmed = text.trim()
+  const items = parseClaudeText(trimmed).items
+  let name = ""
+  let servings = 0
+  let instructions = ""
+
+  // JSON (directo o en bloque ```json)
+  const jsonStr = trimmed.startsWith("{")
+    ? trimmed
+    : (trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1] ?? "").trim()
+  if (jsonStr) {
+    try {
+      const o = JSON.parse(jsonStr) as Record<string, unknown>
+      name = String(o.name ?? o.nombre ?? o.titulo ?? o["título"] ?? "").trim()
+      servings = Number(o.servings ?? o.porciones ?? o.rinde ?? o.raciones) || 0
+      instructions = String(o.instructions ?? o.instrucciones ?? o.preparacion ?? o["preparación"] ?? o.pasos ?? "").trim()
+    } catch {
+      /* ignore */
+    }
+  }
+
+  if (!name) name = detectRecipeName(trimmed)
+  if (!servings) servings = detectServings(trimmed)
+
+  return { name, servings: servings || 1, instructions, items }
+}
+
+// Interpreta una receta desde un archivo (json/csv/xlsx/txt)
+export async function parseRecipeFile(file: File): Promise<ParsedRecipe> {
+  const name = file.name.toLowerCase()
+  if (/\.(json|txt|md|csv)$/.test(name) || file.type.includes("json") || file.type.startsWith("text")) {
+    return parseClaudeRecipe(await file.text())
+  }
+  // xlsx u otros tabulares: usamos el parser de importación para los ingredientes
+  const parsed = await parseImportFile(file)
+  return {
+    name: file.name.replace(/\.[^.]+$/, ""),
+    servings: 1,
+    instructions: "",
+    items: parsed.items,
+  }
+}

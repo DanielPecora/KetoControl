@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils"
 type Props = {
   date: string
   updateDay: (date: string, updater: (rec: DayRecord) => DayRecord) => void
+  onDone?: () => void // se llama al agregar (para cerrar la hoja del botón flotante)
 }
 
 // Prompt sugerido para que Claude devuelva datos fáciles de importar
@@ -39,7 +40,7 @@ const CLAUDE_PROMPT = `Analizá esta comida y devolvé SOLO una tabla con estas 
 Alimento | Cantidad | Calorías | Proteína | Grasa | Carbs netos
 Una fila por alimento, valores numéricos sin unidades. Sin texto extra.`
 
-export function AddFood({ date, updateDay }: Props) {
+export function AddFood({ date, updateDay, onDone }: Props) {
   const photoRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -112,6 +113,7 @@ export function AddFood({ date, updateDay }: Props) {
   function addMeal(meal: Meal) {
     updateDay(date, (rec) => ({ ...rec, meals: [...rec.meals, meal] }))
     reset()
+    onDone?.()
   }
 
   function removePreviewItem(id: string) {
@@ -134,6 +136,7 @@ export function AddFood({ date, updateDay }: Props) {
       },
     }))
     reset()
+    onDone?.()
   }
 
   async function copyPrompt() {

@@ -2,7 +2,6 @@
 
 import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus } from "lucide-react"
 import { MacroBar } from "@/components/macro-bar"
-import { AddFood } from "@/components/add-food"
 import {
   type DayRecord,
   TARGETS,
@@ -85,13 +84,13 @@ export function TabHoy({ date, record, updateDay }: Props) {
         </div>
       </section>
 
-      {/* Registrar comida (foto / pegar de Claude / archivo) */}
-      <section>
-        <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Registrar comida</h2>
-        <AddFood date={date} updateDay={updateDay} />
-      </section>
-
       {/* Comidas registradas */}
+      {record.meals.length === 0 && (
+        <p className="rounded-xl border border-dashed border-border bg-card p-4 text-center text-sm text-muted-foreground">
+          Sin comidas registradas todavía. Tocá el botón{" "}
+          <span className="font-semibold text-primary">+</span> para agregar una.
+        </p>
+      )}
       {record.meals.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold text-muted-foreground">Comidas de hoy</h2>
