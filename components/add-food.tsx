@@ -36,9 +36,9 @@ type Props = {
 }
 
 // Prompt sugerido para que Claude devuelva datos fáciles de importar
-const CLAUDE_PROMPT = `Analizá esta comida y devolvé SOLO una tabla con estas columnas:
+const CLAUDE_PROMPT = `Te paso la foto de mi comida. Analizala y devolvé SOLO una tabla con estas columnas:
 Alimento | Cantidad | Calorías | Proteína | Grasa | Carbs netos
-Una fila por alimento, valores numéricos sin unidades. Sin texto extra.`
+UNA FILA POR CADA ALIMENTO que veas en el plato, con valores numéricos sin unidades. Sin texto extra.`
 
 export function AddFood({ date, updateDay, onDone }: Props) {
   const photoRef = useRef<HTMLInputElement>(null)
@@ -122,10 +122,16 @@ export function AddFood({ date, updateDay, onDone }: Props) {
 
   function confirmImport() {
     if (!preview) return
-    const meal: Meal = { id: uid(), photo: null, window: previewWindow, items: preview.items }
+    // cada alimento entra como su propio ítem suelto (un registro por alimento)
+    const newMeals: Meal[] = preview.items.map((it) => ({
+      id: uid(),
+      photo: null,
+      window: previewWindow,
+      items: [it],
+    }))
     updateDay(date, (rec) => ({
       ...rec,
-      meals: preview.items.length ? [...rec.meals, meal] : rec.meals,
+      meals: [...rec.meals, ...newMeals],
       water: preview.water || rec.water,
       steps: preview.steps || rec.steps,
       notes: preview.notes || rec.notes,
