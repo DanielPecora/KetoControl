@@ -1,24 +1,93 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { Download, Upload, User, Target } from "lucide-react"
+import { Download, Upload, User, Target, Pencil, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PLAN_WEEKS, planWeek, planDayNumber } from "@/lib/keto-data"
-import { PLAN_META, PROFILE_ROWS, GOAL_S12, GOAL_FINAL, MACRO_TARGETS } from "@/lib/plan-data"
+import { PLAN_META } from "@/lib/plan-data"
+import { type PlanData, type PlanProfile, type PlanTargets } from "@/lib/plan-defaults"
 import { exportStore, importHistorial } from "@/lib/xlsx-utils"
 import { fetchAllDays, upsertDays } from "@/lib/use-days"
 
 type Props = {
   userId: string
   today: string
+  plan: PlanData
+  updatePlan: (next: PlanData) => void
 }
 
-export function TabPerfil({ userId, today }: Props) {
+const PROFILE_FIELDS: { key: keyof PlanProfile; label: string }[] = [
+  { key: "nombre", label: "Nombre" },
+  { key: "edad", label: "Edad" },
+  { key: "peso", label: "Peso (kg)" },
+  { key: "altura", label: "Altura (m)" },
+  { key: "pesoObjetivo", label: "Peso objetivo" },
+  { key: "objetivo", label: "Objetivo" },
+  { key: "actividad", label: "Actividad" },
+]
+
+const TARGET_FIELDS: { key: keyof PlanTargets; label: string }[] = [
+  { key: "kcal", label: "Calorías (kcal)" },
+  { key: "protein", label: "Proteína (g)" },
+  { key: "fat", label: "Grasa (g)" },
+  { key: "carbs", label: "Carbs netos (g)" },
+  { key: "water", label: "Agua (ml)" },
+  { key: "steps", label: "Pasos" },
+]
+
+export function TabPerfil({ userId, today, plan, updatePlan }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const week = planWeek(today)
   const dayNum = planDayNumber(today)
+
+  const [editProfile, setEditProfile] = useState(false)
+  const [draftProfile, setDraftProfile] = useState<PlanProfile>(plan.profile)
+  const [editTargets, setEditTargets] = useState(false)
+  const [draftTargets, setDraftTargets] = useState<Record<keyof PlanTargets, string>>({
+    kcal: "",
+    protein: "",
+    fat: "",
+    carbs: "",
+    water: "",
+    steps: "",
+  })
+
+  function startProfile() {
+    setDraftProfile(plan.profile)
+    setEditProfile(true)
+  }
+  function saveProfile() {
+    updatePlan({ ...plan, profile: draftProfile })
+    setEditProfile(false)
+  }
+  function startTargets() {
+    setDraftTargets({
+      kcal: String(plan.targets.kcal),
+      protein: String(plan.targets.protein),
+      fat: String(plan.targets.fat),
+      carbs: String(plan.targets.carbs),
+      water: String(plan.targets.water),
+      steps: String(plan.targets.steps),
+    })
+    setEditTargets(true)
+  }
+  function saveTargets() {
+    const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0)
+    updatePlan({
+      ...plan,
+      targets: {
+        kcal: num(draftTargets.kcal),
+        protein: num(draftTargets.protein),
+        fat: num(draftTargets.fat),
+        carbs: num(draftTargets.carbs),
+        water: num(draftTargets.water),
+        steps: num(draftTargets.steps),
+      },
+    })
+    setEditTargets(false)
+  }
 
   async function handleExport() {
     setBusy(true)
@@ -58,8 +127,8 @@ export function TabPerfil({ userId, today }: Props) {
         <div className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <User className="size-7" />
         </div>
-        <div>
-          <h1 className="text-lg font-bold">{PLAN_META.titulo}</h1>
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold">{plan.profile.nombre}</h1>
           <p className="text-sm text-muted-foreground">
             Nutricionista: {PLAN_META.nutricionista} · inicio {PLAN_META.inicio}
           </p>
@@ -71,44 +140,77 @@ export function TabPerfil({ userId, today }: Props) {
         <Stat label="Día del plan" value={`${dayNum}`} />
       </section>
 
-      {/* Datos personales */}
+      {/* Datos personales (editable) */}
       <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Datos personales</h2>
-        <div className="flex flex-col">
-          {PROFILE_ROWS.map((r) => (
-            <div key={r.label} className="flex justify-between gap-3 border-b border-border/50 py-2 text-sm last:border-0">
-              <span className="text-muted-foreground">{r.label}</span>
-              <span className="text-right font-medium text-foreground">{r.value}</span>
-            </div>
-          ))}
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-muted-foreground">Datos personales</h2>
+          {editProfile ? (
+            <EditActions onCancel={() => setEditProfile(false)} onSave={saveProfile} />
+          ) : (
+            <EditButton onClick={startProfile} />
+          )}
         </div>
+        {editProfile ? (
+          <div className="flex flex-col gap-2">
+            {PROFILE_FIELDS.map((f) => (
+              <label key={f.key} className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">{f.label}</span>
+                <input
+                  value={draftProfile[f.key]}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, [f.key]: e.target.value }))}
+                  className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            {PROFILE_FIELDS.map((f) => (
+              <div key={f.key} className="flex justify-between gap-3 border-b border-border/50 py-2 text-sm last:border-0">
+                <span className="text-muted-foreground">{f.label}</span>
+                <span className="text-right font-medium text-foreground">{plan.profile[f.key] || "—"}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Objetivos de peso */}
+      {/* Objetivos diarios (editable) */}
       <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-          <Target className="size-4" /> Objetivos de peso
-        </h2>
-        <div className="flex items-center justify-between gap-2 text-center">
-          <Goal label="Actual" value="122 kg" />
-          <span className="text-muted-foreground">→</span>
-          <Goal label="Semana 12" value={GOAL_S12} tone="warning" />
-          <span className="text-muted-foreground">→</span>
-          <Goal label="Meta final" value={GOAL_FINAL} tone="success" />
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+            <Target className="size-4" /> Objetivos diarios
+          </h2>
+          {editTargets ? (
+            <EditActions onCancel={() => setEditTargets(false)} onSave={saveTargets} />
+          ) : (
+            <EditButton onClick={startTargets} />
+          )}
         </div>
-      </section>
-
-      {/* Objetivos diarios */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Objetivos diarios</h2>
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          {MACRO_TARGETS.map((t) => (
-            <div key={t.macro} className="rounded-lg bg-background p-2.5">
-              <p className="text-xs text-muted-foreground">{t.macro}</p>
-              <p className="font-semibold tabular-nums">{t.objetivo}</p>
-            </div>
-          ))}
-        </div>
+        {editTargets ? (
+          <div className="grid grid-cols-2 gap-2">
+            {TARGET_FIELDS.map((f) => (
+              <label key={f.key} className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">{f.label}</span>
+                <input
+                  inputMode="numeric"
+                  value={draftTargets[f.key]}
+                  onChange={(e) => setDraftTargets((t) => ({ ...t, [f.key]: e.target.value }))}
+                  className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <TargetView label="Calorías" value={`${plan.targets.kcal} kcal`} />
+            <TargetView label="Proteína" value={`${plan.targets.protein} g`} />
+            <TargetView label="Grasa" value={`${plan.targets.fat} g`} />
+            <TargetView label="Carbs netos" value={`${plan.targets.carbs} g`} />
+            <TargetView label="Agua" value={`${(plan.targets.water / 1000).toFixed(1)} L`} />
+            <TargetView label="Pasos" value={plan.targets.steps.toLocaleString("es-AR")} />
+          </div>
+        )}
       </section>
 
       {/* Datos / backup */}
@@ -125,10 +227,6 @@ export function TabPerfil({ userId, today }: Props) {
         </div>
         {msg && <p className="mt-2 text-xs text-success">{msg}</p>}
       </section>
-
-      <p className="px-2 text-center text-xs text-muted-foreground">
-        Plan cetogénico estricto de 12 semanas · inicio 24/06/2026
-      </p>
     </div>
   )
 }
@@ -142,12 +240,32 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function Goal({ label, value, tone = "muted" }: { label: string; value: string; tone?: "muted" | "warning" | "success" }) {
-  const color = tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-foreground"
+function TargetView({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex-1">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`text-sm font-bold tabular-nums ${color}`}>{value}</p>
+    <div className="rounded-lg bg-background p-2.5">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="font-semibold tabular-nums">{value}</p>
+    </div>
+  )
+}
+
+function EditButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex items-center gap-1 text-xs font-medium text-primary">
+      <Pencil className="size-3.5" /> Editar
+    </button>
+  )
+}
+
+function EditActions({ onCancel, onSave }: { onCancel: () => void; onSave: () => void }) {
+  return (
+    <div className="flex items-center gap-1">
+      <button onClick={onCancel} aria-label="Cancelar" className="rounded-md p-1 text-muted-foreground hover:text-foreground">
+        <X className="size-4" />
+      </button>
+      <button onClick={onSave} aria-label="Guardar" className="rounded-md bg-primary p-1 text-primary-foreground">
+        <Check className="size-4" />
+      </button>
     </div>
   )
 }

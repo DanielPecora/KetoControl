@@ -1,28 +1,47 @@
 "use client"
 
 import { useState } from "react"
-import { UtensilsCrossed, Info, Layers, AlertTriangle } from "lucide-react"
+import { UtensilsCrossed, Info, Layers, AlertTriangle, Pencil, Check, X } from "lucide-react"
 import {
   WEEK_VARIANTS,
   type WeekVariantKey,
-  WEEKLY_PLAN,
   WEEKLY_PLAN_NOTE,
   NUTRIENTS_BY_MEAL,
   NUTRIENTS_TOTAL,
-  NUTRIENTS_COMPARE,
   NUTRIENTS_NOTE,
   PHASES,
-  MACRO_TARGETS,
 } from "@/lib/plan-data"
+import { type PlanData, type PlanMeal } from "@/lib/plan-defaults"
 import { planWeek } from "@/lib/keto-data"
 import { cn } from "@/lib/utils"
 
-type Props = { today: string }
+type Props = { today: string; plan: PlanData; updatePlan: (next: PlanData) => void }
 
-export function TabMenu({ today }: Props) {
+export function TabMenu({ today, plan, updatePlan }: Props) {
   const [variant, setVariant] = useState<WeekVariantKey>("lmv")
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState<PlanMeal[]>(plan.meals)
   const currentWeek = planWeek(today)
   const currentPhase = currentWeek <= 2 ? 0 : currentWeek <= 8 ? 1 : currentWeek <= 12 ? 2 : 3
+
+  const meals = editing ? draft : plan.meals
+
+  function startEdit() {
+    setDraft(plan.meals.map((m) => ({ ...m, variants: { ...m.variants } })))
+    setEditing(true)
+  }
+  function save() {
+    updatePlan({ ...plan, meals: draft })
+    setEditing(false)
+  }
+  function setMealField(idx: number, field: "kcal" | "prot", value: string) {
+    setDraft((prev) => prev.map((m, i) => (i === idx ? { ...m, [field]: value } : m)))
+  }
+  function setMealVariant(idx: number, value: string) {
+    setDraft((prev) =>
+      prev.map((m, i) => (i === idx ? { ...m, variants: { ...m.variants, [variant]: value } } : m)),
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -33,60 +52,86 @@ export function TabMenu({ today }: Props) {
         <p className="text-sm text-muted-foreground">Menú semanal keto · objetivos y fases</p>
       </header>
 
-      {/* Selector de día */}
-      <div className="flex flex-wrap gap-2">
-        {WEEK_VARIANTS.map((v) => (
-          <button
-            key={v.key}
-            onClick={() => setVariant(v.key)}
-            className={cn(
-              "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-              variant === v.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-            )}
-          >
-            {v.label}
+      {/* Selector de día + editar */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          {WEEK_VARIANTS.map((v) => (
+            <button
+              key={v.key}
+              onClick={() => setVariant(v.key)}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                variant === v.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+              )}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        {editing ? (
+          <div className="flex items-center gap-1">
+            <button onClick={() => setEditing(false)} aria-label="Cancelar" className="rounded-md p-1 text-muted-foreground">
+              <X className="size-4" />
+            </button>
+            <button onClick={save} aria-label="Guardar" className="rounded-md bg-primary p-1 text-primary-foreground">
+              <Check className="size-4" />
+            </button>
+          </div>
+        ) : (
+          <button onClick={startEdit} className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+            <Pencil className="size-3.5" /> Editar
           </button>
-        ))}
+        )}
       </div>
 
       {/* Comidas del día seleccionado */}
       <section className="flex flex-col gap-3">
-        {WEEKLY_PLAN.map((m) => (
+        {meals.map((m, idx) => (
           <article key={m.comida} className="rounded-xl border border-border bg-card p-4">
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-1 flex items-center justify-between gap-2">
               <span className="text-xs font-medium uppercase tracking-wide text-primary">
                 {m.comida} · {m.horario}
               </span>
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {m.kcal} · {m.prot}
-              </span>
+              {editing ? (
+                <div className="flex gap-1">
+                  <input
+                    value={m.kcal}
+                    onChange={(e) => setMealField(idx, "kcal", e.target.value)}
+                    className="w-20 rounded border border-input bg-background px-1.5 py-0.5 text-xs tabular-nums outline-none"
+                  />
+                  <input
+                    value={m.prot}
+                    onChange={(e) => setMealField(idx, "prot", e.target.value)}
+                    className="w-14 rounded border border-input bg-background px-1.5 py-0.5 text-xs tabular-nums outline-none"
+                  />
+                </div>
+              ) : (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {m.kcal} · {m.prot}
+                </span>
+              )}
             </div>
-            <p className="text-sm text-foreground">{m.variants[variant]}</p>
+            {editing ? (
+              <textarea
+                value={m.variants[variant]}
+                onChange={(e) => setMealVariant(idx, e.target.value)}
+                rows={2}
+                className="w-full resize-none rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+              />
+            ) : (
+              <p className="text-sm text-foreground">{m.variants[variant]}</p>
+            )}
           </article>
         ))}
-        <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
-          {WEEKLY_PLAN_NOTE}
-        </p>
+        {!editing && (
+          <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
+            {WEEKLY_PLAN_NOTE}
+          </p>
+        )}
       </section>
 
-      {/* Objetivos de macros */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Objetivos calóricos y macros</h2>
-        <div className="flex flex-col gap-2">
-          {MACRO_TARGETS.map((t) => (
-            <div key={t.macro} className="rounded-lg bg-background p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">{t.macro}</span>
-                <span className="text-sm font-semibold tabular-nums text-primary">{t.objetivo}</span>
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t.nota}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Nutrientes diarios */}
+      {/* Nutrientes diarios (referencia) */}
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <h2 className="border-b border-border p-3 text-sm font-semibold text-muted-foreground">
           Nutrientes diarios (promedio del plan)
@@ -127,25 +172,10 @@ export function TabMenu({ today }: Props) {
         </table>
       </section>
 
-      {/* Objetivo vs consumo */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Objetivo vs. consumo estimado</h2>
-        <div className="flex flex-col gap-2">
-          {NUTRIENTS_COMPARE.map((c) => (
-            <div key={c.nutriente} className="flex items-center justify-between gap-2 rounded-lg bg-background p-2.5 text-sm">
-              <span className="font-medium">{c.nutriente}</span>
-              <span className="tabular-nums text-muted-foreground">
-                {c.consumo} / {c.objetivo}
-              </span>
-              <span className="shrink-0 text-xs">{c.estado}</span>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
-          <Info className="mt-0.5 size-3.5 shrink-0" />
-          {NUTRIENTS_NOTE}
-        </p>
-      </section>
+      <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
+        <Info className="mt-0.5 size-3.5 shrink-0" />
+        {NUTRIENTS_NOTE}
+      </p>
 
       {/* Fases del plan */}
       <section className="rounded-xl border border-border bg-card p-4">

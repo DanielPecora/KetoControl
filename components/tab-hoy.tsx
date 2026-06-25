@@ -4,12 +4,7 @@ import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Pl
 import { MacroBar } from "@/components/macro-bar"
 import {
   type DayRecord,
-  TARGETS,
-  WATER_GOAL_ML,
-  WATER_MIN_ML,
   WATER_BOTTLE_ML,
-  WATER_BOTTLES,
-  STEPS_GOAL,
   EATING_WINDOWS,
   dayTotals,
   mealTotals,
@@ -19,20 +14,24 @@ import {
   PLAN_WEEKS,
   magnesioDosis,
 } from "@/lib/keto-data"
+import { type PlanTargets } from "@/lib/plan-defaults"
 import { cn } from "@/lib/utils"
 
 type Props = {
   date: string
   record: DayRecord
   updateDay: (date: string, updater: (rec: DayRecord) => DayRecord) => void
+  targets: PlanTargets
 }
 
-export function TabHoy({ date, record, updateDay }: Props) {
+export function TabHoy({ date, record, updateDay, targets }: Props) {
   const totals = dayTotals(record)
   const week = planWeek(date)
   const dayNum = planDayNumber(date)
 
+  const bottles = Math.max(1, Math.round(targets.water / WATER_BOTTLE_ML))
   const filledBottles = Math.floor(record.water / WATER_BOTTLE_ML)
+  const waterMin = targets.water * 0.66
 
   function removeMeal(id: string) {
     updateDay(date, (rec) => ({ ...rec, meals: rec.meals.filter((m) => m.id !== id) }))
@@ -77,10 +76,10 @@ export function TabHoy({ date, record, updateDay }: Props) {
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Macros del día</h2>
         <div className="flex flex-col gap-3">
-          <MacroBar label="Calorías" value={totals.kcal} target={TARGETS.kcal} unit=" kcal" />
-          <MacroBar label="Proteína" value={totals.protein} target={TARGETS.protein} unit="g" />
-          <MacroBar label="Grasa" value={totals.fat} target={TARGETS.fat} unit="g" />
-          <MacroBar label="Carbs netos" value={totals.carbs} target={TARGETS.carbs} unit="g" invert />
+          <MacroBar label="Calorías" value={totals.kcal} target={targets.kcal} unit=" kcal" />
+          <MacroBar label="Proteína" value={totals.protein} target={targets.protein} unit="g" />
+          <MacroBar label="Grasa" value={totals.fat} target={targets.fat} unit="g" />
+          <MacroBar label="Carbs netos" value={totals.carbs} target={targets.carbs} unit="g" invert />
         </div>
       </section>
 
@@ -143,20 +142,21 @@ export function TabHoy({ date, record, updateDay }: Props) {
             <Droplet className="size-4 text-primary" /> Agua
           </h2>
           <span className="text-sm tabular-nums text-muted-foreground">
-            <span className="font-semibold text-foreground">{Math.min(filledBottles, WATER_BOTTLES)}</span>/{WATER_BOTTLES} ·{" "}
-            <span className="font-semibold text-foreground">{(record.water / 1000).toFixed(1)}</span> / 3 L
+            <span className="font-semibold text-foreground">{Math.min(filledBottles, bottles)}</span>/{bottles} ·{" "}
+            <span className="font-semibold text-foreground">{(record.water / 1000).toFixed(1)}</span> /{" "}
+            {(targets.water / 1000).toFixed(1)} L
           </span>
         </div>
 
         {/* botellas tocables */}
         <div className="mb-3 grid grid-cols-6 gap-2">
-          {Array.from({ length: WATER_BOTTLES }).map((_, i) => {
+          {Array.from({ length: bottles }).map((_, i) => {
             const done = i < filledBottles
             return (
               <button
                 key={i}
                 onClick={() => toggleBottle(i)}
-                aria-label={`Botella ${i + 1} de ${WATER_BOTTLES}`}
+                aria-label={`Botella ${i + 1} de ${bottles}`}
                 aria-pressed={done}
                 className={cn(
                   "flex aspect-[3/4] flex-col items-center justify-center rounded-lg border transition-colors active:scale-95",
@@ -177,9 +177,9 @@ export function TabHoy({ date, record, updateDay }: Props) {
           <div
             className={cn(
               "h-full rounded-full transition-all",
-              record.water >= WATER_MIN_ML ? "bg-success" : "bg-warning",
+              record.water >= waterMin ? "bg-success" : "bg-warning",
             )}
-            style={{ width: `${Math.min(100, (record.water / WATER_GOAL_ML) * 100)}%` }}
+            style={{ width: `${Math.min(100, (record.water / targets.water) * 100)}%` }}
           />
         </div>
         <div className="flex items-center justify-between gap-2">
@@ -211,16 +211,16 @@ export function TabHoy({ date, record, updateDay }: Props) {
           </h2>
           <span className="text-sm tabular-nums text-muted-foreground">
             <span className="font-semibold text-foreground">{record.steps.toLocaleString("es-AR")}</span> /{" "}
-            {STEPS_GOAL.toLocaleString("es-AR")}
+            {targets.steps.toLocaleString("es-AR")}
           </span>
         </div>
         <div className="mb-3 h-2.5 w-full overflow-hidden rounded-full bg-muted">
           <div
             className={cn(
               "h-full rounded-full transition-all",
-              record.steps >= STEPS_GOAL ? "bg-success" : "bg-primary",
+              record.steps >= targets.steps ? "bg-success" : "bg-primary",
             )}
-            style={{ width: `${Math.min(100, (record.steps / STEPS_GOAL) * 100)}%` }}
+            style={{ width: `${Math.min(100, (record.steps / targets.steps) * 100)}%` }}
           />
         </div>
         <input

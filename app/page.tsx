@@ -16,6 +16,7 @@ import { TabPerfil } from "@/components/tab-perfil"
 import { AddFoodFab } from "@/components/add-food-fab"
 import { LoginScreen } from "@/components/login-screen"
 import { useToday } from "@/lib/use-days"
+import { usePlan } from "@/lib/use-plan"
 import { useAuth } from "@/lib/use-auth"
 import { toISODate } from "@/lib/keto-data"
 
@@ -24,6 +25,7 @@ export default function Page() {
   const userId = user?.id ?? null
   const today = toISODate(new Date())
   const { record, ready, updateDay } = useToday(userId, today)
+  const { plan, ready: planReady, updatePlan } = usePlan(userId)
   const [tab, setTab] = useState<TabKey>("hoy")
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -39,7 +41,7 @@ export default function Page() {
     return <LoginScreen />
   }
 
-  if (!ready) {
+  if (!ready || !planReady) {
     return (
       <main className="mx-auto flex min-h-svh max-w-[430px] items-center justify-center">
         <p className="text-sm text-muted-foreground">Cargando tu día…</p>
@@ -52,17 +54,17 @@ export default function Page() {
       <TopBar title={navTitle(tab)} onMenu={() => setMenuOpen(true)} onHome={() => setTab("hoy")} />
 
       <main className="flex-1 pb-24">
-        {tab === "hoy" && <TabHoy date={today} record={record} updateDay={updateDay} />}
-        {tab === "plan" && <TabMenu today={today} />}
+        {tab === "hoy" && <TabHoy date={today} record={record} updateDay={updateDay} targets={plan.targets} />}
+        {tab === "plan" && <TabMenu today={today} plan={plan} updatePlan={updatePlan} />}
         {tab === "recetas" && <TabRecetas userId={userId!} today={today} updateDay={updateDay} />}
         {tab === "progreso" && <TabProgreso today={today} profileId={userId!} />}
         {tab === "compras" && <TabCompras userId={userId!} />}
         {tab === "alimentos" && <TabAlimentos />}
-        {tab === "suplementos" && <TabSuplementos />}
+        {tab === "suplementos" && <TabSuplementos plan={plan} updatePlan={updatePlan} />}
         {tab === "dia1" && <TabDia1 userId={userId!} />}
         {tab === "calendario" && <TabPlan userId={userId!} today={today} />}
         {tab === "semana" && <TabSemana userId={userId!} today={today} />}
-        {tab === "perfil" && <TabPerfil userId={userId!} today={today} />}
+        {tab === "perfil" && <TabPerfil userId={userId!} today={today} plan={plan} updatePlan={updatePlan} />}
       </main>
 
       <AddFoodFab date={today} updateDay={updateDay} onAdded={() => setTab("hoy")} />
