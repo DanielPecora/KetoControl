@@ -1,3 +1,9 @@
-allowBuilds:
-  msw: set this to true or false
-  sharp: set this to true or false
+# Config de pnpm v11 (antes vivía en el campo "pnpm" de package.json).
+# Aprobar los build scripts evita que `pnpm install` falle con ERR_PNPM_IGNORED_BUILDS,
+# que es lo que rompía el deploy en Vercel.
+onlyBuiltDependencies:
+  - sharp
+  - msw
+
+overrides:
+  hono: 4.12.25
