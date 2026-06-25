@@ -8,6 +8,7 @@ volver a correr sin romper nada).
 | 0001 | `0001_init_days_progress.sql`    | `days` (registro diario), `progress` (evolución) | ✅ aplicada        |
 | 0002 | `0002_recipes_checklists.sql`    | `recipes`, `checklists`                          | ✅ aplicada        |
 | 0003 | `0003_plan.sql`                  | `plan` (perfil, macros, menú, suplementos editables) | ✅ aplicada        |
+| 0004 | `0004_foods.sql`                 | `foods` (biblioteca de alimentos para autocompletar) | ⏳ correr en Supabase |
 
 ## Cómo aplicarlas
 

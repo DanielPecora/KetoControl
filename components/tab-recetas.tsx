@@ -75,6 +75,7 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
 
       {adding ? (
         <RecipeEditor
+          userId={userId}
           onCancel={() => setAdding(false)}
           onSave={(r) => {
             addRecipe(r)
