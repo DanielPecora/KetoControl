@@ -13,6 +13,8 @@ export const TARGETS = {
 
 export const WATER_GOAL_ML = 3000 // objetivo 2-3L, usamos 3L como tope
 export const WATER_MIN_ML = 2000
+export const WATER_BOTTLE_ML = 500 // botella estándar
+export const WATER_BOTTLES = WATER_GOAL_ML / WATER_BOTTLE_ML // 6 botellas = 3000 ml
 export const STEPS_GOAL = 10000
 
 export const PROFILE = {

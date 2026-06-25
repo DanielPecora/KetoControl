@@ -1,16 +1,15 @@
 "use client"
 
-import { useRef, useState } from "react"
-import { Camera, Droplet, Footprints, Pill, Trash2, FileSpreadsheet, Check } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus } from "lucide-react"
 import { MacroBar } from "@/components/macro-bar"
-import { MealForm } from "@/components/meal-form"
+import { AddFood } from "@/components/add-food"
 import {
   type DayRecord,
-  type Meal,
   TARGETS,
   WATER_GOAL_ML,
   WATER_MIN_ML,
+  WATER_BOTTLE_ML,
+  WATER_BOTTLES,
   STEPS_GOAL,
   EATING_WINDOWS,
   dayTotals,
@@ -20,9 +19,7 @@ import {
   planDayNumber,
   PLAN_WEEKS,
   magnesioDosis,
-  uid,
 } from "@/lib/keto-data"
-import { parseXlsx, type ParsedImport } from "@/lib/xlsx-utils"
 import { cn } from "@/lib/utils"
 
 type Props = {
@@ -32,62 +29,28 @@ type Props = {
 }
 
 export function TabHoy({ date, record, updateDay }: Props) {
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null)
-  const [showForm, setShowForm] = useState(false)
-  const [xlsxPreview, setXlsxPreview] = useState<ParsedImport | null>(null)
-
   const totals = dayTotals(record)
   const week = planWeek(date)
   const dayNum = planDayNumber(date)
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const isXlsx = /\.xlsx?$/i.test(file.name) || file.type.includes("sheet")
-    if (isXlsx) {
-      parseXlsx(file).then((parsed) => setXlsxPreview(parsed))
-    } else {
-      const reader = new FileReader()
-      reader.onload = () => {
-        setPendingPhoto(reader.result as string)
-        setShowForm(true)
-      }
-      reader.readAsDataURL(file)
-    }
-    e.target.value = ""
-  }
-
-  function addMeal(meal: Meal) {
-    updateDay(date, (rec) => ({ ...rec, meals: [...rec.meals, meal] }))
-    setShowForm(false)
-    setPendingPhoto(null)
-  }
+  const filledBottles = Math.floor(record.water / WATER_BOTTLE_ML)
 
   function removeMeal(id: string) {
     updateDay(date, (rec) => ({ ...rec, meals: rec.meals.filter((m) => m.id !== id) }))
   }
 
-  function confirmXlsx() {
-    if (!xlsxPreview) return
-    const meal: Meal = { id: uid(), photo: null, window: "almuerzo", items: xlsxPreview.items }
-    updateDay(date, (rec) => ({
-      ...rec,
-      meals: xlsxPreview.items.length ? [...rec.meals, meal] : rec.meals,
-      water: xlsxPreview.water || rec.water,
-      steps: xlsxPreview.steps || rec.steps,
-      notes: xlsxPreview.notes || rec.notes,
-      supplements: {
-        magnesio: xlsxPreview.supplements.magnesio || rec.supplements.magnesio,
-        omega3Almuerzo: xlsxPreview.supplements.omega3Almuerzo || rec.supplements.omega3Almuerzo,
-        omega3Cena: xlsxPreview.supplements.omega3Cena || rec.supplements.omega3Cena,
-      },
-    }))
-    setXlsxPreview(null)
+  function setWater(ml: number) {
+    updateDay(date, (rec) => ({ ...rec, water: Math.max(0, ml) }))
   }
 
   function addWater(ml: number) {
     updateDay(date, (rec) => ({ ...rec, water: Math.max(0, rec.water + ml) }))
+  }
+
+  // tocar una botella: la llena (y las anteriores) o la vacía si ya estaba llena
+  function toggleBottle(index: number) {
+    const target = (index + 1) * WATER_BOTTLE_ML
+    setWater(record.water >= target ? index * WATER_BOTTLE_ML : target)
   }
 
   function setSteps(v: number) {
@@ -122,64 +85,11 @@ export function TabHoy({ date, record, updateDay }: Props) {
         </div>
       </section>
 
-      {/* Registrar comida */}
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        onChange={handleFile}
-        className="hidden"
-      />
-      {!showForm && !xlsxPreview && (
-        <Button onClick={() => fileRef.current?.click()} size="lg" className="h-14 w-full text-base">
-          <Camera className="size-5" /> Registrar comida
-        </Button>
-      )}
-
-      {/* Vista previa de importación xlsx */}
-      {xlsxPreview && (
-        <section className="rounded-xl border border-accent/40 bg-card p-4">
-          <div className="mb-2 flex items-center gap-2 text-accent">
-            <FileSpreadsheet className="size-5" />
-            <h3 className="font-semibold">Confirmar importación</h3>
-          </div>
-          <p className="mb-3 text-sm text-muted-foreground">
-            Se detectaron {xlsxPreview.items.length} alimentos
-            {xlsxPreview.water ? ` · ${xlsxPreview.water}ml agua` : ""}
-            {xlsxPreview.steps ? ` · ${xlsxPreview.steps} pasos` : ""}.
-          </p>
-          <ul className="mb-3 max-h-40 space-y-1 overflow-auto text-sm">
-            {xlsxPreview.items.map((it) => (
-              <li key={it.id} className="flex justify-between border-b border-border/50 py-1">
-                <span>{it.name}</span>
-                <span className="tabular-nums text-muted-foreground">
-                  {it.kcal}kcal · {it.carbs}C
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex gap-2">
-            <Button onClick={confirmXlsx} className="flex-1">
-              <Check className="size-4" /> Importar
-            </Button>
-            <Button variant="secondary" onClick={() => setXlsxPreview(null)} className="flex-1">
-              Cancelar
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {/* Formulario de comida */}
-      {showForm && (
-        <MealForm
-          photo={pendingPhoto}
-          onSubmit={addMeal}
-          onCancel={() => {
-            setShowForm(false)
-            setPendingPhoto(null)
-          }}
-        />
-      )}
+      {/* Registrar comida (foto / pegar de Claude / archivo) */}
+      <section>
+        <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Registrar comida</h2>
+        <AddFood date={date} updateDay={updateDay} />
+      </section>
 
       {/* Comidas registradas */}
       {record.meals.length > 0 && (
@@ -227,17 +137,44 @@ export function TabHoy({ date, record, updateDay }: Props) {
         </section>
       )}
 
-      {/* Agua */}
+      {/* Agua — checklist de botellas de 500 ml */}
       <section className="rounded-xl border border-border bg-card p-4">
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <Droplet className="size-4 text-primary" /> Agua
           </h2>
           <span className="text-sm tabular-nums text-muted-foreground">
-            <span className="font-semibold text-foreground">{(record.water / 1000).toFixed(2)}</span> / 2–3 L
+            <span className="font-semibold text-foreground">{Math.min(filledBottles, WATER_BOTTLES)}</span>/{WATER_BOTTLES} ·{" "}
+            <span className="font-semibold text-foreground">{(record.water / 1000).toFixed(1)}</span> / 3 L
           </span>
         </div>
-        <div className="mb-3 h-2.5 w-full overflow-hidden rounded-full bg-muted">
+
+        {/* botellas tocables */}
+        <div className="mb-3 grid grid-cols-6 gap-2">
+          {Array.from({ length: WATER_BOTTLES }).map((_, i) => {
+            const done = i < filledBottles
+            return (
+              <button
+                key={i}
+                onClick={() => toggleBottle(i)}
+                aria-label={`Botella ${i + 1} de ${WATER_BOTTLES}`}
+                aria-pressed={done}
+                className={cn(
+                  "flex aspect-[3/4] flex-col items-center justify-center rounded-lg border transition-colors active:scale-95",
+                  done
+                    ? "border-primary bg-primary/15 text-primary"
+                    : "border-border bg-background text-muted-foreground hover:border-primary/40",
+                )}
+              >
+                <GlassWater className="size-6" />
+                {done && <Check className="-mt-1 size-3" />}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* progreso + ajuste manual */}
+        <div className="mb-3 h-2 w-full overflow-hidden rounded-full bg-muted">
           <div
             className={cn(
               "h-full rounded-full transition-all",
@@ -246,13 +183,24 @@ export function TabHoy({ date, record, updateDay }: Props) {
             style={{ width: `${Math.min(100, (record.water / WATER_GOAL_ML) * 100)}%` }}
           />
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" className="flex-1" onClick={() => addWater(250)}>
-            + 250 ml
-          </Button>
-          <Button variant="secondary" className="flex-1" onClick={() => addWater(-250)}>
-            − 250 ml
-          </Button>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">Ajuste manual (vaso)</span>
+          <div className="flex gap-2">
+            <button
+              onClick={() => addWater(-250)}
+              aria-label="Restar 250 ml"
+              className="flex size-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:border-primary/50 active:scale-95"
+            >
+              <Minus className="size-4" />
+            </button>
+            <button
+              onClick={() => addWater(250)}
+              aria-label="Sumar 250 ml"
+              className="flex size-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:border-primary/50 active:scale-95"
+            >
+              <Plus className="size-4" />
+            </button>
+          </div>
         </div>
       </section>
 

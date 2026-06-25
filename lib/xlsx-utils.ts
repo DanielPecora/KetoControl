@@ -25,6 +25,7 @@ export type ParsedImport = {
   water: number
   steps: number
   notes: string
+  window?: string // ventana de comida detectada (desayuno/almuerzo/merienda/cena)
   supplements: { magnesio: boolean; omega3Almuerzo: boolean; omega3Cena: boolean }
 }
 
