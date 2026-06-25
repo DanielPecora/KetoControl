@@ -27,6 +27,7 @@ import { useRecipes } from "@/lib/use-recipes"
 import { cn } from "@/lib/utils"
 
 type Props = {
+  userId: string
   today: string
   updateDay: (date: string, updater: (rec: DayRecord) => DayRecord) => void
 }
@@ -39,8 +40,8 @@ const MEAL_TARGETS: { key: string; label: string; kcal: number }[] = [
   { key: "cena", label: "Cena", kcal: 520 },
 ]
 
-export function TabRecetas({ today, updateDay }: Props) {
-  const { recipes, ready, addRecipe, removeRecipe } = useRecipes()
+export function TabRecetas({ userId, today, updateDay }: Props) {
+  const { recipes, ready, addRecipe, removeRecipe } = useRecipes(userId)
   const [adding, setAdding] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 

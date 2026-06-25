@@ -5,8 +5,8 @@ import { SHOPPING_LIST } from "@/lib/plan-data"
 import { useChecklist } from "@/lib/use-checklist"
 import { cn } from "@/lib/utils"
 
-export function TabCompras() {
-  const { checked, ready, toggle, reset } = useChecklist("keto-daniel-compras-v1")
+export function TabCompras({ userId }: { userId: string }) {
+  const { checked, ready, toggle, reset } = useChecklist(userId, "compras")
 
   const total = SHOPPING_LIST.length
   const done = SHOPPING_LIST.filter((i) => checked[i.id]).length

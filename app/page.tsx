@@ -15,19 +15,18 @@ import { TabSemana } from "@/components/tab-semana"
 import { TabPerfil } from "@/components/tab-perfil"
 import { AddFoodFab } from "@/components/add-food-fab"
 import { LoginScreen } from "@/components/login-screen"
-import { useKetoStore } from "@/lib/use-keto-store"
+import { useToday } from "@/lib/use-days"
 import { useAuth } from "@/lib/use-auth"
 import { toISODate } from "@/lib/keto-data"
 
 export default function Page() {
   const { user, ready: authReady, displayName, signOut } = useAuth()
   const userId = user?.id ?? null
-  const { store, ready, getDay, updateDay, persist } = useKetoStore(userId)
+  const today = toISODate(new Date())
+  const { record, ready, updateDay } = useToday(userId, today)
   const [tab, setTab] = useState<TabKey>("hoy")
   const [menuOpen, setMenuOpen] = useState(false)
-  const today = toISODate(new Date())
 
-  // cargando sesión
   if (!authReady) {
     return (
       <main className="mx-auto flex min-h-svh max-w-[430px] items-center justify-center">
@@ -36,16 +35,14 @@ export default function Page() {
     )
   }
 
-  // sin sesión -> login
   if (!user) {
     return <LoginScreen />
   }
 
-  // sesión ok pero datos cargando
   if (!ready) {
     return (
       <main className="mx-auto flex min-h-svh max-w-[430px] items-center justify-center">
-        <p className="text-sm text-muted-foreground">Cargando tus datos…</p>
+        <p className="text-sm text-muted-foreground">Cargando tu día…</p>
       </main>
     )
   }
@@ -55,17 +52,17 @@ export default function Page() {
       <TopBar title={navTitle(tab)} onMenu={() => setMenuOpen(true)} onHome={() => setTab("hoy")} />
 
       <main className="flex-1 pb-24">
-        {tab === "hoy" && <TabHoy date={today} record={getDay(today)} updateDay={updateDay} />}
+        {tab === "hoy" && <TabHoy date={today} record={record} updateDay={updateDay} />}
         {tab === "plan" && <TabMenu today={today} />}
-        {tab === "recetas" && <TabRecetas today={today} updateDay={updateDay} />}
+        {tab === "recetas" && <TabRecetas userId={userId!} today={today} updateDay={updateDay} />}
         {tab === "progreso" && <TabProgreso today={today} profileId={userId!} />}
-        {tab === "compras" && <TabCompras />}
+        {tab === "compras" && <TabCompras userId={userId!} />}
         {tab === "alimentos" && <TabAlimentos />}
         {tab === "suplementos" && <TabSuplementos />}
-        {tab === "dia1" && <TabDia1 />}
-        {tab === "calendario" && <TabPlan store={store} today={today} />}
-        {tab === "semana" && <TabSemana store={store} today={today} />}
-        {tab === "perfil" && <TabPerfil store={store} today={today} onImport={persist} />}
+        {tab === "dia1" && <TabDia1 userId={userId!} />}
+        {tab === "calendario" && <TabPlan userId={userId!} today={today} />}
+        {tab === "semana" && <TabSemana userId={userId!} today={today} />}
+        {tab === "perfil" && <TabPerfil userId={userId!} today={today} />}
       </main>
 
       <AddFoodFab date={today} updateDay={updateDay} onAdded={() => setTab("hoy")} />

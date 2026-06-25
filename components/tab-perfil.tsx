@@ -3,30 +3,53 @@
 import { useRef, useState } from "react"
 import { Download, Upload, User, Target } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { type Store, PLAN_WEEKS, planWeek, planDayNumber } from "@/lib/keto-data"
+import { PLAN_WEEKS, planWeek, planDayNumber } from "@/lib/keto-data"
 import { PLAN_META, PROFILE_ROWS, GOAL_S12, GOAL_FINAL, MACRO_TARGETS } from "@/lib/plan-data"
 import { exportStore, importHistorial } from "@/lib/xlsx-utils"
+import { fetchAllDays, upsertDays } from "@/lib/use-days"
 
 type Props = {
-  store: Store
+  userId: string
   today: string
-  onImport: (next: Store) => void
 }
 
-export function TabPerfil({ store, today, onImport }: Props) {
+export function TabPerfil({ userId, today }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const week = planWeek(today)
   const dayNum = planDayNumber(today)
 
+  async function handleExport() {
+    setBusy(true)
+    setMsg("Preparando exportación…")
+    try {
+      const all = await fetchAllDays()
+      exportStore(all)
+      setMsg(`Exportados ${Object.keys(all).length} días.`)
+    } catch {
+      setMsg("No se pudo exportar.")
+    }
+    setBusy(false)
+  }
+
   function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (!file) return
-    importHistorial(file, store).then((next) => {
-      onImport(next)
-      setMsg(`Historial importado: ${Object.keys(next).length} días en total.`)
-    })
     e.target.value = ""
+    if (!file) return
+    setBusy(true)
+    setMsg("Importando…")
+    ;(async () => {
+      try {
+        const current = await fetchAllDays()
+        const next = await importHistorial(file, current)
+        await upsertDays(userId, next)
+        setMsg(`Historial importado: ${Object.keys(next).length} días en total.`)
+      } catch {
+        setMsg("No se pudo importar el archivo.")
+      }
+      setBusy(false)
+    })()
   }
 
   return (
@@ -93,10 +116,10 @@ export function TabPerfil({ store, today, onImport }: Props) {
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Datos</h2>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={handleImport} className="hidden" />
         <div className="flex flex-col gap-2">
-          <Button onClick={() => exportStore(store)} className="w-full">
+          <Button onClick={handleExport} disabled={busy} className="w-full">
             <Download className="size-4" /> Exportar todo (.xlsx)
           </Button>
-          <Button variant="secondary" onClick={() => fileRef.current?.click()} className="w-full">
+          <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={busy} className="w-full">
             <Upload className="size-4" /> Importar historial (.xlsx)
           </Button>
         </div>

@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  type Store,
   TARGETS,
   DIAS_SEMANA,
   dayTotals,
@@ -13,9 +12,10 @@ import {
   planDayIndex,
   PLAN_DAYS,
 } from "@/lib/keto-data"
+import { useDaysRange } from "@/lib/use-days"
 import { cn } from "@/lib/utils"
 
-type Props = { store: Store; today: string }
+type Props = { userId: string; today: string }
 
 const TEXT_COLOR: Record<string, string> = {
   verde: "text-success",
@@ -23,9 +23,10 @@ const TEXT_COLOR: Record<string, string> = {
   rojo: "text-destructive",
 }
 
-export function TabSemana({ store, today }: Props) {
+export function TabSemana({ userId, today }: Props) {
   const monday = mondayOf(today)
   const dates = weekDates(monday)
+  const { store, ready } = useDaysRange(userId, dates[0], dates[6])
 
   const week = dates.map((d) => ({ date: d, totals: dayTotals(store[d]) }))
 
@@ -44,6 +45,8 @@ export function TabSemana({ store, today }: Props) {
   })
   const onTarget = loggedDays.filter((d) => d.totals.carbs <= TARGETS.carbs).length
   const adherencia = loggedDays.length ? Math.round((onTarget / loggedDays.length) * 100) : 0
+
+  if (!ready) return <div className="p-4 text-sm text-muted-foreground">Cargando semana…</div>
 
   return (
     <div className="flex flex-col gap-4 p-4">

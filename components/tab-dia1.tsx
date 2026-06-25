@@ -5,8 +5,8 @@ import { DAY1_SECTIONS, DAY1_WARNING, DAY1_CHECKLIST } from "@/lib/plan-data"
 import { useChecklist } from "@/lib/use-checklist"
 import { cn } from "@/lib/utils"
 
-export function TabDia1() {
-  const { checked, ready, toggle, reset } = useChecklist("keto-daniel-dia1-v1")
+export function TabDia1({ userId }: { userId: string }) {
+  const { checked, ready, toggle, reset } = useChecklist(userId, "dia1")
   const done = DAY1_CHECKLIST.filter((i) => checked[i.id]).length
   const total = DAY1_CHECKLIST.length
 

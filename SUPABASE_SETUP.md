@@ -41,6 +41,32 @@ create policy "progress_own" on public.progress
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 ```
 
+## 3b. Tablas de recetas y checklists (correr este SQL también)
+
+```sql
+-- Recetas por usuario
+create table if not exists public.recipes (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  data jsonb not null,
+  primary key (user_id, id)
+);
+alter table public.recipes enable row level security;
+create policy "recipes_own" on public.recipes
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Checklists por usuario (lista de compras, Día 1, etc.)
+create table if not exists public.checklists (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  key text not null,
+  data jsonb not null,
+  primary key (user_id, key)
+);
+alter table public.checklists enable row level security;
+create policy "checklists_own" on public.checklists
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+```
+
 ## 4. Copiar las claves
 
 **Settings → API**:

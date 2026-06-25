@@ -6,6 +6,7 @@ import { DayModal } from "@/components/day-modal"
 import {
   type Store,
   TARGETS,
+  PLAN_START,
   PLAN_WEEKS,
   PLAN_DAYS,
   DIAS_SEMANA,
@@ -15,9 +16,10 @@ import {
   planWeek,
   planDayNumber,
 } from "@/lib/keto-data"
+import { useDaysRange } from "@/lib/use-days"
 import { cn } from "@/lib/utils"
 
-type Props = { store: Store; today: string }
+type Props = { userId: string; today: string }
 
 const MILESTONES = [4, 8, 12]
 
@@ -32,8 +34,9 @@ function cellColor(store: Store, date: string, todayIdx: number): string {
   return "bg-destructive"
 }
 
-export function TabPlan({ store, today }: Props) {
+export function TabPlan({ userId, today }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
+  const { store, ready } = useDaysRange(userId, PLAN_START, planCellDate(PLAN_WEEKS, 6))
   const todayIdx = planDayIndex(today)
   const currentWeek = planWeek(today)
 
@@ -48,6 +51,8 @@ export function TabPlan({ store, today }: Props) {
   const avgCarbs = daysDone
     ? Math.round((loggedDates.reduce((s, d) => s + dayTotals(store[d]).carbs, 0) / daysDone) * 10) / 10
     : 0
+
+  if (!ready) return <div className="p-4 text-sm text-muted-foreground">Cargando calendario…</div>
 
   return (
     <div className="flex flex-col gap-4 p-4">
