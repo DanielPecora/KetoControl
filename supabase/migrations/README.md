@@ -6,7 +6,7 @@ volver a correr sin romper nada).
 | #    | Archivo                          | Qué crea                                        | Estado            |
 |------|----------------------------------|-------------------------------------------------|-------------------|
 | 0001 | `0001_init_days_progress.sql`    | `days` (registro diario), `progress` (evolución) | ✅ aplicada        |
-| 0002 | `0002_recipes_checklists.sql`    | `recipes`, `checklists`                          | ⏳ correr en Supabase |
+| 0002 | `0002_recipes_checklists.sql`    | `recipes`, `checklists`                          | ✅ aplicada        |
 
 ## Cómo aplicarlas
 
