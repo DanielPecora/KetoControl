@@ -14,28 +14,38 @@ import { TabPlan } from "@/components/tab-plan"
 import { TabSemana } from "@/components/tab-semana"
 import { TabPerfil } from "@/components/tab-perfil"
 import { AddFoodFab } from "@/components/add-food-fab"
+import { LoginScreen } from "@/components/login-screen"
 import { useKetoStore } from "@/lib/use-keto-store"
-import { useProfiles } from "@/lib/use-profiles"
+import { useAuth } from "@/lib/use-auth"
 import { toISODate } from "@/lib/keto-data"
 
 export default function Page() {
-  const {
-    profiles,
-    activeId,
-    ready: profilesReady,
-    setActive,
-    addProfile,
-    removeProfile,
-  } = useProfiles()
-  const { store, ready, getDay, updateDay, persist } = useKetoStore(activeId)
+  const { user, ready: authReady, displayName, signOut } = useAuth()
+  const userId = user?.id ?? null
+  const { store, ready, getDay, updateDay, persist } = useKetoStore(userId)
   const [tab, setTab] = useState<TabKey>("hoy")
   const [menuOpen, setMenuOpen] = useState(false)
-  const today = toISODate(new Date()) // fecha real de hoy
+  const today = toISODate(new Date())
 
-  if (!profilesReady || !ready) {
+  // cargando sesión
+  if (!authReady) {
     return (
       <main className="mx-auto flex min-h-svh max-w-[430px] items-center justify-center">
         <p className="text-sm text-muted-foreground">Cargando…</p>
+      </main>
+    )
+  }
+
+  // sin sesión -> login
+  if (!user) {
+    return <LoginScreen />
+  }
+
+  // sesión ok pero datos cargando
+  if (!ready) {
+    return (
+      <main className="mx-auto flex min-h-svh max-w-[430px] items-center justify-center">
+        <p className="text-sm text-muted-foreground">Cargando tus datos…</p>
       </main>
     )
   }
@@ -48,7 +58,7 @@ export default function Page() {
         {tab === "hoy" && <TabHoy date={today} record={getDay(today)} updateDay={updateDay} />}
         {tab === "plan" && <TabMenu today={today} />}
         {tab === "recetas" && <TabRecetas today={today} updateDay={updateDay} />}
-        {tab === "progreso" && <TabProgreso today={today} profileId={activeId} />}
+        {tab === "progreso" && <TabProgreso today={today} profileId={userId!} />}
         {tab === "compras" && <TabCompras />}
         {tab === "alimentos" && <TabAlimentos />}
         {tab === "suplementos" && <TabSuplementos />}
@@ -68,11 +78,8 @@ export default function Page() {
           setTab(t)
           setMenuOpen(false)
         }}
-        profiles={profiles}
-        activeProfileId={activeId}
-        onSwitchProfile={setActive}
-        onAddProfile={addProfile}
-        onRemoveProfile={removeProfile}
+        userName={displayName}
+        onSignOut={signOut}
       />
     </div>
   )

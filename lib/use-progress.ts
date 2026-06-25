@@ -1,41 +1,66 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { type ProgressEntry, loadProgress, saveProgress } from "./keto-data"
+import { type ProgressEntry } from "./keto-data"
+import { supabase } from "./supabase"
 
-export function useProgress(profileId: string) {
+// Evolución física en Supabase (tabla "progress"), con estado local optimista.
+export function useProgress(userId: string | null) {
   const [entries, setEntries] = useState<ProgressEntry[]>([])
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
+    if (!userId) {
+      setEntries([])
+      setReady(false)
+      return
+    }
+    let active = true
     setReady(false)
-    setEntries(loadProgress(profileId))
-    setReady(true)
-  }, [profileId])
+    supabase
+      .from("progress")
+      .select("entry")
+      .then(({ data }) => {
+        if (!active) return
+        setEntries(data ? data.map((r) => (r as { entry: ProgressEntry }).entry) : [])
+        setReady(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [userId])
 
-  // ordenadas por fecha ascendente (para gráficos / diferencias)
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date))
 
   const addEntry = useCallback(
     (entry: ProgressEntry) => {
-      setEntries((prev) => {
-        const next = [...prev, entry]
-        saveProgress(profileId, next)
-        return next
-      })
+      setEntries((prev) => [...prev, entry])
+      if (userId) {
+        supabase
+          .from("progress")
+          .insert({ id: entry.id, user_id: userId, entry })
+          .then(({ error }) => {
+            if (error) console.error("guardar evolución:", error.message)
+          })
+      }
     },
-    [profileId],
+    [userId],
   )
 
   const removeEntry = useCallback(
     (id: string) => {
-      setEntries((prev) => {
-        const next = prev.filter((e) => e.id !== id)
-        saveProgress(profileId, next)
-        return next
-      })
+      setEntries((prev) => prev.filter((e) => e.id !== id))
+      if (userId) {
+        supabase
+          .from("progress")
+          .delete()
+          .eq("id", id)
+          .then(({ error }) => {
+            if (error) console.error("borrar evolución:", error.message)
+          })
+      }
     },
-    [profileId],
+    [userId],
   )
 
   return { entries: sorted, ready, addEntry, removeEntry }

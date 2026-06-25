@@ -14,7 +14,15 @@ import {
 import { Button } from "@/components/ui/button"
 import { RecipeEditor } from "@/components/recipe-editor"
 import { type DayRecord, type Meal, EATING_WINDOWS, uid } from "@/lib/keto-data"
-import { type Recipe, recipeTotals, recipeWeight, scaleTotals } from "@/lib/recipes"
+import {
+  type Recipe,
+  recipeTotals,
+  recipeWeight,
+  scaleTotals,
+  minMealPortion,
+  MIN_MEAL_PROTEIN,
+  MIN_MEAL_KCAL,
+} from "@/lib/recipes"
 import { useRecipes } from "@/lib/use-recipes"
 import { cn } from "@/lib/utils"
 
@@ -147,6 +155,13 @@ function RecipeDetail({
   const servingsEaten = Math.round(factor * srv * 10) / 10
   const pct = Math.round(factor * 100)
 
+  // porción mínima para que cuente como comida del plan
+  const minInfo = minMealPortion(recipe)
+  const minF = Math.min(minInfo.factor, 1)
+  const minMacros = scaleTotals(total, minF)
+  const minGrams = Math.round(weight * minF)
+  const minServings = Math.round(minF * srv * 10) / 10
+
   function addToToday() {
     const item = {
       id: uid(),
@@ -195,6 +210,37 @@ function RecipeDetail({
         <section className="grid grid-cols-2 gap-3">
           <MacroCard title="Receta completa" t={total} />
           <MacroCard title={`Por porción (${srv})`} t={scaleTotals(total, 1 / srv)} accent />
+        </section>
+
+        {/* Porción mínima para que cuente como comida */}
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+            <Scale className="size-4 text-primary" /> Porción mínima recomendada
+          </h2>
+          <p className="mb-2 text-xs text-muted-foreground">
+            Lo mínimo para que cuente como comida del plan: ≥{MIN_MEAL_PROTEIN} g de proteína y ≥{MIN_MEAL_KCAL} kcal.
+          </p>
+          {!minInfo.computable ? (
+            <p className="text-sm text-muted-foreground">Faltan datos de proteína/calorías para calcularlo.</p>
+          ) : minInfo.reaches ? (
+            <div className="rounded-lg bg-primary/10 p-3">
+              <p className="text-lg font-bold text-primary">
+                {weight > 0 ? `${minGrams} g` : `${minServings} porción`}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">
+                  {weight > 0 ? `· ~${minServings} porción` : ""}
+                </span>
+              </p>
+              <p className="text-sm tabular-nums text-muted-foreground">
+                {Math.round(minMacros.kcal)} kcal · {Math.round(minMacros.protein)}P · {Math.round(minMacros.fat)}G ·{" "}
+                {Math.round(minMacros.carbs * 10) / 10}C
+              </p>
+            </div>
+          ) : (
+            <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground">
+              Ni la receta entera llega al mínimo de una comida ({Math.round(total.protein)}g proteína ·{" "}
+              {Math.round(total.kcal)} kcal). Convendría comerla completa y sumar algo (ej. más proteína).
+            </p>
+          )}
         </section>
 
         {/* Ingredientes */}

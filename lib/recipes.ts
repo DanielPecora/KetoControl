@@ -37,6 +37,19 @@ export function scaleTotals(t: MacroTotals, factor: number): MacroTotals {
   }
 }
 
+// Piso para que una porción cuente como "comida" del plan keto
+export const MIN_MEAL_PROTEIN = 25 // g (preservar músculo)
+export const MIN_MEAL_KCAL = 250 // kcal
+
+// Porción mínima recomendada: el factor de la receta para llegar al piso de proteína y calorías
+export function minMealPortion(recipe: Recipe): { factor: number; reaches: boolean; computable: boolean } {
+  const t = recipeTotals(recipe)
+  const fp = t.protein > 0 ? MIN_MEAL_PROTEIN / t.protein : Infinity
+  const fk = t.kcal > 0 ? MIN_MEAL_KCAL / t.kcal : Infinity
+  const factor = Math.max(fp, fk) // hay que cumplir AMBOS pisos
+  return { factor, reaches: Number.isFinite(factor) && factor <= 1, computable: Number.isFinite(factor) }
+}
+
 // ---------- persistencia ----------
 const RECIPES_KEY = "keto-daniel-recipes-v1"
 

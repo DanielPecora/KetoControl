@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import {
   CalendarDays,
   UtensilsCrossed,
@@ -17,12 +16,8 @@ import {
   X,
   Leaf,
   Home,
-  ChevronDown,
-  Check,
-  Trash2,
-  UserPlus,
+  LogOut,
 } from "lucide-react"
-import type { Profile } from "@/lib/use-profiles"
 import { cn } from "@/lib/utils"
 
 export type TabKey =
@@ -105,33 +100,16 @@ export function Sidebar({
   open,
   onClose,
   onChange,
-  profiles,
-  activeProfileId,
-  onSwitchProfile,
-  onAddProfile,
-  onRemoveProfile,
+  userName,
+  onSignOut,
 }: {
   active: TabKey
   open: boolean
   onClose: () => void
   onChange: (tab: TabKey) => void
-  profiles: Profile[]
-  activeProfileId: string
-  onSwitchProfile: (id: string) => void
-  onAddProfile: (name: string) => void
-  onRemoveProfile: (id: string) => void
+  userName: string
+  onSignOut: () => void
 }) {
-  const [showProfiles, setShowProfiles] = useState(false)
-  const [newName, setNewName] = useState("")
-  const activeName = profiles.find((p) => p.id === activeProfileId)?.name ?? "Daniel"
-
-  function handleAdd() {
-    if (!newName.trim()) return
-    onAddProfile(newName.trim())
-    setNewName("")
-    setShowProfiles(false)
-  }
-
   return (
     <div className={cn("fixed inset-0 z-50", open ? "pointer-events-auto" : "pointer-events-none")}>
       {/* Backdrop */}
@@ -147,75 +125,20 @@ export function Sidebar({
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        {/* Header / selector de persona */}
-        <div className="border-b border-border">
-          <div className="flex items-center justify-between px-3 py-3">
-            <button
-              onClick={() => setShowProfiles((s) => !s)}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left hover:bg-muted"
-            >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Leaf className="size-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold leading-tight">{activeName}</p>
-                <p className="text-xs text-muted-foreground leading-tight">Cambiar persona</p>
-              </div>
-              <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", showProfiles && "rotate-180")} />
-            </button>
-            <button onClick={onClose} aria-label="Cerrar menú" className="ml-1 rounded-lg p-1.5 text-muted-foreground hover:bg-muted">
-              <X className="size-5" />
-            </button>
-          </div>
-
-          {/* Lista de personas */}
-          {showProfiles && (
-            <div className="border-t border-border bg-background/50 p-2">
-              {profiles.map((p) => (
-                <div key={p.id} className="flex items-center gap-1">
-                  <button
-                    onClick={() => {
-                      onSwitchProfile(p.id)
-                      setShowProfiles(false)
-                    }}
-                    className={cn(
-                      "flex flex-1 items-center justify-between rounded-lg px-3 py-2 text-left text-sm",
-                      p.id === activeProfileId ? "bg-primary/15 font-medium text-primary" : "hover:bg-muted",
-                    )}
-                  >
-                    <span className="truncate">{p.name}</span>
-                    {p.id === activeProfileId && <Check className="size-4 shrink-0" />}
-                  </button>
-                  {profiles.length > 1 && p.id !== activeProfileId && (
-                    <button
-                      onClick={() => onRemoveProfile(p.id)}
-                      aria-label={`Eliminar ${p.name}`}
-                      className="rounded-lg p-2 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
-              <div className="mt-1 flex items-center gap-1 px-1">
-                <input
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-                  placeholder="Agregar persona…"
-                  className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                />
-                <button
-                  onClick={handleAdd}
-                  aria-label="Agregar persona"
-                  className="rounded-lg bg-primary p-2 text-primary-foreground disabled:opacity-50"
-                  disabled={!newName.trim()}
-                >
-                  <UserPlus className="size-4" />
-                </button>
-              </div>
+        {/* Header: usuario actual */}
+        <div className="flex items-center justify-between border-b border-border px-4 py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Leaf className="size-5" />
             </div>
-          )}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold leading-tight">{userName}</p>
+              <p className="text-xs text-muted-foreground leading-tight">Plan Keto</p>
+            </div>
+          </div>
+          <button onClick={onClose} aria-label="Cerrar menú" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted">
+            <X className="size-5" />
+          </button>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-3">
@@ -247,6 +170,17 @@ export function Sidebar({
             </div>
           ))}
         </nav>
+
+        {/* Cerrar sesión */}
+        <div className="border-t border-border p-3">
+          <button
+            onClick={onSignOut}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-muted hover:text-destructive"
+          >
+            <LogOut className="size-5 shrink-0" />
+            Cerrar sesión
+          </button>
+        </div>
       </aside>
     </div>
   )

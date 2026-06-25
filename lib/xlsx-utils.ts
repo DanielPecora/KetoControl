@@ -29,7 +29,36 @@ export type ParsedImport = {
   supplements: { magnesio: boolean; omega3Almuerzo: boolean; omega3Cena: boolean }
 }
 
-// Parsea un archivo xlsx y extrae alimentos + metadatos
+// claves de columnas (búsqueda por "incluye", insensible a may/min y acentos sueltos)
+const COL_NAME = ["alimento", "ingrediente", "comida", "food", "nombre", "item", "producto", "plato"]
+const COL_QTY = ["cantidad", "porción", "porcion", "gramos", "peso", "qty", "cant"]
+const COL_KCAL = ["caloría", "caloria", "kcal", "calorie", "energía", "energia"]
+const COL_PROT = ["proteí", "protei", "prot"]
+const COL_FAT = ["grasa", "fat", "lípid", "lipid"]
+const COL_CARB = ["carbohidrato", "carbs", "carb", "hidrato"]
+
+function findCol(header: string[], keys: string[]): number {
+  return header.findIndex((h) => {
+    const t = h.trim().toLowerCase()
+    return t !== "" && keys.some((k) => t.includes(k))
+  })
+}
+
+function firstNumberAfter(row: unknown[], from: number): number {
+  for (let i = from + 1; i < row.length; i++) {
+    const v = num(row[i])
+    if (v) return v
+  }
+  return 0
+}
+
+function isDivider(name: string): boolean {
+  const low = name.toLowerCase()
+  return low.startsWith("total") || /^-{2,}/.test(name) || name.includes("---") || /^[#*\s]+$/.test(name)
+}
+
+// Parsea un archivo xlsx/csv y extrae alimentos + metadatos.
+// Detecta la fila de encabezado (tolera títulos arriba) y varios nombres de columna.
 export async function parseXlsx(file: File): Promise<ParsedImport> {
   const buf = await file.arrayBuffer()
   const wb = XLSX.read(buf, { type: "array" })
@@ -41,33 +70,56 @@ export async function parseXlsx(file: File): Promise<ParsedImport> {
 
   for (const sheetName of wb.SheetNames) {
     const sheet = wb.Sheets[sheetName]
-    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" })
-    for (const row of rows) {
-      const name = pick(row, ["Alimento", "Comida", "Food", "Nombre"])
-      if (name && String(name).trim()) {
-        items.push({
-          id: uid(),
-          name: String(name).trim(),
-          qty: num(pick(row, ["Cantidad", "Qty", "Gramos", "g"])),
-          kcal: num(pick(row, ["Calorías", "Calorias", "Kcal", "Calories"])),
-          protein: num(pick(row, ["Proteína", "Proteina", "Protein", "Prot"])),
-          fat: num(pick(row, ["Grasa", "Fat", "Grasas"])),
-          carbs: num(pick(row, ["Carbs netos", "Carbs", "Carbohidratos", "Net carbs"])),
-        })
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "", blankrows: false })
+
+    // 1) localizar la fila de encabezado: tiene una columna de nombre + al menos una de macro
+    let headerIdx = -1
+    let col: { name: number; qty: number; kcal: number; protein: number; fat: number; carbs: number } | null = null
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].map((c) => String(c))
+      const nameC = findCol(r, COL_NAME)
+      const kcalC = findCol(r, COL_KCAL)
+      const protC = findCol(r, COL_PROT)
+      const fatC = findCol(r, COL_FAT)
+      const carbC = findCol(r, COL_CARB)
+      if (nameC >= 0 && (kcalC >= 0 || protC >= 0 || fatC >= 0 || carbC >= 0)) {
+        headerIdx = i
+        col = { name: nameC, qty: findCol(r, COL_QTY), kcal: kcalC, protein: protC, fat: fatC, carbs: carbC }
+        break
       }
-      // metadatos (filas tipo clave/valor)
-      const aguaVal = pick(row, ["Agua", "Water", "Hidratación"])
-      if (aguaVal !== undefined && aguaVal !== "") water = Math.max(water, num(aguaVal))
-      const pasosVal = pick(row, ["Pasos", "Steps"])
-      if (pasosVal !== undefined && pasosVal !== "") steps = Math.max(steps, num(pasosVal))
-      const notaVal = pick(row, ["Notas", "Nota", "Notes", "Observaciones"])
-      if (notaVal && String(notaVal).trim()) notes = String(notaVal).trim()
-      const mag = pick(row, ["Magnesio"])
-      if (isTrue(mag)) supplements.magnesio = true
-      const o3a = pick(row, ["Omega-3 almuerzo", "Omega3 almuerzo", "Omega almuerzo"])
-      if (isTrue(o3a)) supplements.omega3Almuerzo = true
-      const o3c = pick(row, ["Omega-3 cena", "Omega3 cena", "Omega cena"])
-      if (isTrue(o3c)) supplements.omega3Cena = true
+    }
+
+    // 2) filas de datos
+    if (headerIdx >= 0 && col) {
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i]
+        const name = String(r[col.name] ?? "").trim()
+        if (!name || isDivider(name)) continue
+        const kcal = col.kcal >= 0 ? num(r[col.kcal]) : 0
+        const protein = col.protein >= 0 ? num(r[col.protein]) : 0
+        const fat = col.fat >= 0 ? num(r[col.fat]) : 0
+        const carbs = col.carbs >= 0 ? num(r[col.carbs]) : 0
+        const qty = col.qty >= 0 ? num(r[col.qty]) : 0
+        // saltar divisores/categorías sin ningún valor
+        if (!kcal && !protein && !fat && !carbs && !qty) continue
+        items.push({ id: uid(), name, qty, kcal, protein, fat, carbs })
+      }
+    }
+
+    // 3) metadatos (filas clave/valor: "Agua | 2000", "Pasos | 8000", etc.)
+    for (const r of rows) {
+      for (let c = 0; c < r.length; c++) {
+        const t = String(r[c]).trim().toLowerCase()
+        if (!t) continue
+        if (t.includes("agua") || t.includes("hidrata")) {
+          const v = firstNumberAfter(r, c)
+          if (v) water = Math.max(water, v)
+        }
+        if (t.includes("pasos") || t === "steps") {
+          const v = firstNumberAfter(r, c)
+          if (v) steps = Math.max(steps, v)
+        }
+      }
     }
   }
 
