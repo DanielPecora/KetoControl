@@ -15,7 +15,7 @@ import {
 import { useDaysRange } from "@/lib/use-days"
 import { cn } from "@/lib/utils"
 
-type Props = { userId: string; today: string }
+type Props = { userId: string; today: string; onPickDay: (date: string) => void }
 
 const TEXT_COLOR: Record<string, string> = {
   verde: "text-success",
@@ -23,7 +23,7 @@ const TEXT_COLOR: Record<string, string> = {
   rojo: "text-destructive",
 }
 
-export function TabSemana({ userId, today }: Props) {
+export function TabSemana({ userId, today, onPickDay }: Props) {
   const monday = mondayOf(today)
   const dates = weekDates(monday)
   const { store, ready } = useDaysRange(userId, dates[0], dates[6])
@@ -94,7 +94,11 @@ export function TabSemana({ userId, today }: Props) {
               return (
                 <tr
                   key={d.date}
-                  className={cn("border-b border-border/50 tabular-nums", isToday && "bg-primary/10")}
+                  onClick={() => onPickDay(d.date)}
+                  className={cn(
+                    "cursor-pointer border-b border-border/50 tabular-nums hover:bg-muted/50",
+                    isToday && "bg-primary/10",
+                  )}
                 >
                   <td className="p-2 text-left">
                     <span className="font-medium">{DIAS_SEMANA[i]}</span>{" "}

@@ -1,8 +1,6 @@
 "use client"
 
-import { useState } from "react"
 import { Flag } from "lucide-react"
-import { DayModal } from "@/components/day-modal"
 import {
   type Store,
   TARGETS,
@@ -19,7 +17,7 @@ import {
 import { useDaysRange } from "@/lib/use-days"
 import { cn } from "@/lib/utils"
 
-type Props = { userId: string; today: string }
+type Props = { userId: string; today: string; onPickDay: (date: string) => void }
 
 const MILESTONES = [4, 8, 12]
 
@@ -34,8 +32,7 @@ function cellColor(store: Store, date: string, todayIdx: number): string {
   return "bg-destructive"
 }
 
-export function TabPlan({ userId, today }: Props) {
-  const [selected, setSelected] = useState<string | null>(null)
+export function TabPlan({ userId, today, onPickDay }: Props) {
   const { store, ready } = useDaysRange(userId, PLAN_START, planCellDate(PLAN_WEEKS, 6))
   const todayIdx = planDayIndex(today)
   const currentWeek = planWeek(today)
@@ -96,7 +93,7 @@ export function TabPlan({ userId, today }: Props) {
                     <button
                       key={col}
                       disabled={isFuture}
-                      onClick={() => setSelected(date)}
+                      onClick={() => onPickDay(date)}
                       aria-label={`Día ${planDayNumber(date)}`}
                       className={cn(
                         "aspect-square rounded-md transition-all",
@@ -146,7 +143,7 @@ export function TabPlan({ userId, today }: Props) {
         </div>
       </section>
 
-      {selected && <DayModal date={selected} record={store[selected]} onClose={() => setSelected(null)} />}
+      <p className="px-2 text-center text-xs text-muted-foreground">Tocá un día para verlo o editarlo.</p>
     </div>
   )
 }

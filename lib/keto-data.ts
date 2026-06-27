@@ -108,6 +108,13 @@ export function daysBetween(a: string, b: string): number {
   return Math.round(ms / 86400000)
 }
 
+// suma (o resta) días a una fecha ISO
+export function addDays(date: string, n: number): string {
+  const d = parseISO(date)
+  d.setDate(d.getDate() + n)
+  return toISODate(d)
+}
+
 // índice del día dentro del plan (0-based). Negativo = antes del plan.
 export function planDayIndex(date: string): number {
   return daysBetween(PLAN_START, date)

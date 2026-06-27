@@ -1,6 +1,6 @@
 "use client"
 
-import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus } from "lucide-react"
+import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus, ChevronLeft, ChevronRight } from "lucide-react"
 import { MacroBar } from "@/components/macro-bar"
 import {
   type DayRecord,
@@ -22,9 +22,13 @@ type Props = {
   record: DayRecord
   updateDay: (date: string, updater: (rec: DayRecord) => DayRecord) => void
   targets: PlanTargets
+  isToday: boolean
+  onPrevDay: () => void
+  onNextDay: () => void
+  onToday: () => void
 }
 
-export function TabHoy({ date, record, updateDay, targets }: Props) {
+export function TabHoy({ date, record, updateDay, targets, isToday, onPrevDay, onNextDay, onToday }: Props) {
   const totals = dayTotals(record)
   const week = planWeek(date)
   const dayNum = planDayNumber(date)
@@ -64,12 +68,41 @@ export function TabHoy({ date, record, updateDay, targets }: Props) {
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      {/* Header */}
+      {/* Header con navegación de días */}
       <header className="rounded-xl bg-gradient-to-br from-primary/25 to-card p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-primary">
-          Semana {week} de {PLAN_WEEKS} · Día {dayNum}
-        </p>
-        <h1 className="mt-1 text-lg font-bold capitalize text-balance">{formatLargo(date)}</h1>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            onClick={onPrevDay}
+            aria-label="Día anterior"
+            className="rounded-lg p-1.5 text-foreground hover:bg-background/50 active:scale-95"
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+          <div className="min-w-0 text-center">
+            <p className="text-xs font-medium uppercase tracking-wide text-primary">
+              Semana {week} de {PLAN_WEEKS} · Día {dayNum}
+            </p>
+            <h1 className="mt-0.5 text-base font-bold capitalize text-balance">{formatLargo(date)}</h1>
+          </div>
+          <button
+            onClick={onNextDay}
+            disabled={isToday}
+            aria-label="Día siguiente"
+            className="rounded-lg p-1.5 text-foreground hover:bg-background/50 active:scale-95 disabled:opacity-30"
+          >
+            <ChevronRight className="size-5" />
+          </button>
+        </div>
+        {!isToday && (
+          <div className="mt-2 flex items-center justify-center gap-2">
+            <span className="rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+              Día anterior
+            </span>
+            <button onClick={onToday} className="text-xs font-medium text-primary underline-offset-2 hover:underline">
+              Volver a hoy
+            </button>
+          </div>
+        )}
       </header>
 
       {/* Macros */}
@@ -92,7 +125,7 @@ export function TabHoy({ date, record, updateDay, targets }: Props) {
       )}
       {record.meals.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-muted-foreground">Comidas de hoy</h2>
+          <h2 className="text-sm font-semibold text-muted-foreground">Comidas del día</h2>
           {record.meals.map((meal) => {
             const t = mealTotals(meal)
             const win = EATING_WINDOWS.find((w) => w.key === meal.window)
