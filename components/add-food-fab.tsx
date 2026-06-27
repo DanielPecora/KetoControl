@@ -7,11 +7,12 @@ import type { DayRecord } from "@/lib/keto-data"
 
 type Props = {
   date: string
+  userId: string
   updateDay: (date: string, updater: (rec: DayRecord) => DayRecord) => void
   onAdded?: () => void // p.ej. cambiar a la solapa "Hoy" tras agregar
 }
 
-export function AddFoodFab({ date, updateDay, onAdded }: Props) {
+export function AddFoodFab({ date, userId, updateDay, onAdded }: Props) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -50,6 +51,7 @@ export function AddFoodFab({ date, updateDay, onAdded }: Props) {
             </div>
             <AddFood
               date={date}
+              userId={userId}
               updateDay={updateDay}
               onDone={() => {
                 setOpen(false)

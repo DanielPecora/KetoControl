@@ -113,7 +113,7 @@ export default function Page() {
         {tab === "perfil" && <TabPerfil userId={userId!} today={today} plan={plan} updatePlan={updatePlan} />}
       </main>
 
-      <AddFoodFab date={selectedDate} updateDay={guardedUpdate} onAdded={() => setTab("hoy")} />
+      <AddFoodFab date={selectedDate} userId={userId!} updateDay={guardedUpdate} onAdded={() => setTab("hoy")} />
 
       <Sidebar
         active={tab}
