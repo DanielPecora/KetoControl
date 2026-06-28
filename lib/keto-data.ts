@@ -32,6 +32,7 @@ export type FoodItem = {
   protein: number
   fat: number
   carbs: number // carbs netos
+  consumed?: number // fracción realmente consumida (1 = todo, 0.5 = la mitad). Default 1.
 }
 
 export type Meal = {
@@ -193,10 +194,11 @@ export function emptyTotals(): MacroTotals {
 
 export function mealTotals(meal: Meal): MacroTotals {
   return meal.items.reduce((acc, it) => {
-    acc.kcal += it.kcal
-    acc.protein += it.protein
-    acc.fat += it.fat
-    acc.carbs += it.carbs
+    const f = it.consumed ?? 1 // fracción realmente consumida
+    acc.kcal += it.kcal * f
+    acc.protein += it.protein * f
+    acc.fat += it.fat * f
+    acc.carbs += it.carbs * f
     return acc
   }, emptyTotals())
 }

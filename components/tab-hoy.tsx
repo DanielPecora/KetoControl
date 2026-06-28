@@ -1,6 +1,7 @@
 "use client"
 
-import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus, ChevronLeft, ChevronRight } from "lucide-react"
+import { useState } from "react"
+import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus, ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react"
 import { MacroBar } from "@/components/macro-bar"
 import {
   type DayRecord,
@@ -29,6 +30,7 @@ type Props = {
 }
 
 export function TabHoy({ date, record, updateDay, targets, isToday, onPrevDay, onNextDay, onToday }: Props) {
+  const [adjustId, setAdjustId] = useState<string | null>(null)
   const totals = dayTotals(record)
   const week = planWeek(date)
   const dayNum = planDayNumber(date)
@@ -39,6 +41,17 @@ export function TabHoy({ date, record, updateDay, targets, isToday, onPrevDay, o
 
   function removeMeal(id: string) {
     updateDay(date, (rec) => ({ ...rec, meals: rec.meals.filter((m) => m.id !== id) }))
+  }
+
+  // graduar cuánto se consumió realmente de un alimento (factor 0–1.5)
+  function setConsumed(mealId: string, itemId: string, factor: number) {
+    const f = Math.max(0, Math.round(factor * 100) / 100)
+    updateDay(date, (rec) => ({
+      ...rec,
+      meals: rec.meals.map((m) =>
+        m.id !== mealId ? m : { ...m, items: m.items.map((it) => (it.id !== itemId ? it : { ...it, consumed: f })) },
+      ),
+    }))
   }
 
   function setWater(ml: number) {
@@ -145,13 +158,25 @@ export function TabHoy({ date, record, updateDay, targets, isToday, onPrevDay, o
                       <span className="text-xs font-medium uppercase tracking-wide text-primary">
                         {win?.label ?? meal.window}
                       </span>
-                      <button
-                        onClick={() => removeMeal(meal.id)}
-                        aria-label="Eliminar comida"
-                        className="rounded p-1 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="size-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => setAdjustId(adjustId === meal.id ? null : meal.id)}
+                          aria-label="Graduar consumo"
+                          className={cn(
+                            "rounded p-1 hover:text-primary",
+                            adjustId === meal.id ? "text-primary" : "text-muted-foreground",
+                          )}
+                        >
+                          <SlidersHorizontal className="size-4" />
+                        </button>
+                        <button
+                          onClick={() => removeMeal(meal.id)}
+                          aria-label="Eliminar comida"
+                          className="rounded p-1 text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      </div>
                     </div>
                     <p className="truncate text-sm text-foreground">
                       {meal.items.map((i) => i.name).join(", ")}
@@ -162,6 +187,62 @@ export function TabHoy({ date, record, updateDay, targets, isToday, onPrevDay, o
                     </p>
                   </div>
                 </div>
+
+                {adjustId === meal.id && (
+                  <div className="flex flex-col gap-3 border-t border-border bg-background/40 p-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Graduá lo que realmente comiste:</p>
+                    {meal.items.map((it) => {
+                      const f = it.consumed ?? 1
+                      return (
+                        <div key={it.id}>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="min-w-0 flex-1 truncate">{it.name}</span>
+                            <span className="shrink-0 tabular-nums text-muted-foreground">
+                              {Math.round(f * 100)}%{it.qty > 0 ? ` · ${Math.round(it.qty * f)}g` : ""}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex gap-1.5">
+                            {[0.25, 0.5, 0.75, 1].map((c) => (
+                              <button
+                                key={c}
+                                onClick={() => setConsumed(meal.id, it.id, c)}
+                                className={cn(
+                                  "flex-1 rounded-md py-1 text-[11px] font-medium transition-colors",
+                                  Math.abs(f - c) < 0.01 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                                )}
+                              >
+                                {c === 1 ? "Todo" : `${c * 100}%`}
+                              </button>
+                            ))}
+                          </div>
+                          {it.qty > 0 ? (
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <span className="text-[11px] text-muted-foreground">Comí:</span>
+                              <input
+                                inputMode="decimal"
+                                value={Math.round(it.qty * f)}
+                                onChange={(e) => setConsumed(meal.id, it.id, (Number(e.target.value) || 0) / it.qty)}
+                                className="w-20 rounded-md border border-input bg-background px-2 py-1 text-xs tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                              />
+                              <span className="text-[11px] text-muted-foreground">g de {it.qty}g</span>
+                            </div>
+                          ) : (
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <span className="text-[11px] text-muted-foreground">Cantidad:</span>
+                              <input
+                                inputMode="decimal"
+                                value={f}
+                                onChange={(e) => setConsumed(meal.id, it.id, Number(e.target.value) || 0)}
+                                className="w-20 rounded-md border border-input bg-background px-2 py-1 text-xs tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                              />
+                              <span className="text-[11px] text-muted-foreground">× lo cargado</span>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </article>
             )
           })}
