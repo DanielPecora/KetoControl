@@ -36,3 +36,28 @@ export function findFoodByName(foods: Food[], name: string): Food | undefined {
   if (!n) return undefined
   return foods.find((f) => f.name.toLowerCase() === n)
 }
+
+// unidad de medida estimada según el alimento (líquidos en ml, el resto en g)
+const ML_HINTS = [
+  "aceite",
+  "leche",
+  "crema",
+  "agua",
+  "caldo",
+  "café",
+  "cafe",
+  "té ",
+  "té",
+  "infusión",
+  "infusion",
+  "vinagre",
+  "salsa de soja",
+  "salsa de tomate",
+  "bebida",
+  "vino",
+]
+
+export function foodUnit(name: string): "g" | "ml" {
+  const n = name.trim().toLowerCase()
+  return ML_HINTS.some((k) => n.includes(k)) ? "ml" : "g"
+}

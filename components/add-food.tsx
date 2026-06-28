@@ -20,7 +20,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { type DayRecord, type Meal, type FoodItem, EATING_WINDOWS, uid } from "@/lib/keto-data"
 import { parseClaudeText, parseImportFile, isImageFile, type ParsedImport } from "@/lib/import-utils"
-import { findFoodByName, scaleFood } from "@/lib/foods"
+import { findFoodByName, scaleFood, foodUnit } from "@/lib/foods"
 import { useFoods } from "@/lib/use-foods"
 import { useRecipes } from "@/lib/use-recipes"
 import { recipeTotals, scaleTotals } from "@/lib/recipes"
@@ -43,7 +43,7 @@ function n(v: string): number {
 }
 
 type AlState = { name: string; grams: string; foodId: string; kcal: string; protein: string; fat: string; carbs: string; window: string }
-const emptyAl: AlState = { name: "", grams: "", foodId: "", kcal: "", protein: "", fat: "", carbs: "", window: "almuerzo" }
+const emptyAl: AlState = { name: "", grams: "100", foodId: "", kcal: "", protein: "", fat: "", carbs: "", window: "almuerzo" }
 
 export function AddFood({ date, userId, updateDay, onDone }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
@@ -257,9 +257,10 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
               inputMode="decimal"
               value={al.grams}
               onChange={(e) => alOnGrams(e.target.value)}
-              placeholder="g"
-              className="w-16 rounded-md border border-input bg-background px-2 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
+              placeholder="100"
+              className="w-14 rounded-md border border-input bg-background px-2 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
             />
+            <span className="w-6 text-sm font-medium text-muted-foreground">{foodUnit(al.name)}</span>
           </div>
 
           <div className="mt-2 grid grid-cols-4 gap-1.5">

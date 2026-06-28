@@ -13,11 +13,13 @@ import { TabDia1 } from "@/components/tab-dia1"
 import { TabPlan } from "@/components/tab-plan"
 import { TabSemana } from "@/components/tab-semana"
 import { TabPerfil } from "@/components/tab-perfil"
+import { TabCargarDieta } from "@/components/tab-cargar-dieta"
 import { AddFoodFab } from "@/components/add-food-fab"
 import { LoginScreen } from "@/components/login-screen"
 import { Button } from "@/components/ui/button"
 import { useToday } from "@/lib/use-days"
 import { usePlan } from "@/lib/use-plan"
+import { useFontScale } from "@/lib/use-font-scale"
 import { useAuth } from "@/lib/use-auth"
 import { type DayRecord, toISODate, addDays, formatLargo } from "@/lib/keto-data"
 
@@ -29,6 +31,7 @@ export default function Page() {
   const [selectedDate, setSelectedDate] = useState(today)
   const { record, ready, updateDay } = useToday(userId, selectedDate)
   const { plan, ready: planReady, updatePlan } = usePlan(userId)
+  const { size: fontSize, setFont } = useFontScale()
   const [tab, setTab] = useState<TabKey>("hoy")
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -110,6 +113,7 @@ export default function Page() {
         {tab === "dia1" && <TabDia1 userId={userId!} />}
         {tab === "calendario" && <TabPlan userId={userId!} today={today} onPickDay={pickDay} />}
         {tab === "semana" && <TabSemana userId={userId!} today={today} onPickDay={pickDay} />}
+        {tab === "cargardieta" && <TabCargarDieta plan={plan} updatePlan={updatePlan} />}
         {tab === "perfil" && <TabPerfil userId={userId!} today={today} plan={plan} updatePlan={updatePlan} />}
       </main>
 
@@ -125,6 +129,8 @@ export default function Page() {
         }}
         userName={displayName}
         onSignOut={signOut}
+        fontSize={fontSize}
+        setFont={setFont}
       />
 
       {/* Confirmación al editar un día anterior */}

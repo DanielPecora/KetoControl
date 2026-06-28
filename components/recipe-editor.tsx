@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button"
 import { type FoodItem, uid, toISODate } from "@/lib/keto-data"
 import { type Recipe } from "@/lib/recipes"
 import { parseClaudeRecipe, parseRecipeFile, isImageFile } from "@/lib/import-utils"
-import { findFoodByName, scaleFood } from "@/lib/foods"
+import { findFoodByName, scaleFood, foodUnit } from "@/lib/foods"
 import { useFoods } from "@/lib/use-foods"
 import { cn } from "@/lib/utils"
 
@@ -42,7 +42,7 @@ type Row = {
 }
 
 function emptyRow(): Row {
-  return { id: uid(), name: "", qty: "", kcal: "", protein: "", fat: "", carbs: "", foodId: "" }
+  return { id: uid(), name: "", qty: "100", kcal: "", protein: "", fat: "", carbs: "", foodId: "" }
 }
 
 function n(v: string): number {
@@ -330,9 +330,10 @@ export function RecipeEditor({ userId, onSave, onCancel }: Props) {
                       inputMode="decimal"
                       value={row.qty}
                       onChange={(e) => onQty(row.id, e.target.value)}
-                      placeholder="g"
-                      className="w-16 rounded-md border border-input bg-card px-2 py-1.5 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                      placeholder="100"
+                      className="w-14 rounded-md border border-input bg-card px-2 py-1.5 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
                     />
+                    <span className="w-5 shrink-0 text-xs font-medium text-muted-foreground">{foodUnit(row.name)}</span>
                     {rows.length > 1 && (
                       <button
                         onClick={() => setRows((p) => p.filter((r) => r.id !== row.id))}
