@@ -69,7 +69,6 @@ Alimento | Cantidad | Calorías | Proteína | Grasa | Carbs netos
 UNA FILA POR CADA ALIMENTO que veas en el plato, con valores numéricos sin unidades. Sin texto extra.`
 
 export function RecipeEditor({ userId, onSave, onCancel }: Props) {
-  const photoRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const { foods, addFood } = useFoods(userId)
 
@@ -81,7 +80,6 @@ export function RecipeEditor({ userId, onSave, onCancel }: Props) {
 
   const [name, setName] = useState("")
   const [servings, setServings] = useState("1")
-  const [photo, setPhoto] = useState<string | null>(null)
   const [instructions, setInstructions] = useState("")
   const [rows, setRows] = useState<Row[]>([emptyRow()])
 
@@ -117,29 +115,12 @@ export function RecipeEditor({ userId, onSave, onCancel }: Props) {
     setError(parsed.items.length ? null : "No detecté ingredientes; cargalos a mano abajo.")
   }
 
-  function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ""
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      setPhoto(reader.result as string)
-      setStage("form")
-    }
-    reader.readAsDataURL(file)
-  }
-
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ""
     if (!file) return
     if (isImageFile(file)) {
-      const reader = new FileReader()
-      reader.onload = () => {
-        setPhoto(reader.result as string)
-        setStage("form")
-      }
-      reader.readAsDataURL(file)
+      setError("Para una receta con foto, mandásela a Claude y pegá el resultado con 'Pegar de Claude'.")
       return
     }
     parseRecipeFile(file)
@@ -213,7 +194,7 @@ export function RecipeEditor({ userId, onSave, onCancel }: Props) {
     onSave({
       id: uid(),
       name: name.trim() || "Receta sin nombre",
-      photo,
+      photo: null,
       servings: srv,
       ingredients: items,
       instructions: instructions.trim(),
@@ -233,7 +214,6 @@ export function RecipeEditor({ userId, onSave, onCancel }: Props) {
 
   return (
     <section className="rounded-xl border border-accent/40 bg-card p-4">
-      <input ref={photoRef} type="file" accept="image/*" capture="environment" onChange={handlePhoto} className="hidden" />
       <input
         ref={fileRef}
         type="file"
@@ -266,7 +246,6 @@ export function RecipeEditor({ userId, onSave, onCancel }: Props) {
           <ModeBtn icon={NotebookPen} label="Cargar a mano" highlight onClick={() => { setRows([emptyRow()]); setStage("form") }} />
           <ModeBtn icon={ClipboardPaste} label="Pegar de Claude" onClick={() => setStage("pegar")} />
           <ModeBtn icon={Paperclip} label="Archivo" onClick={() => fileRef.current?.click()} />
-          <ModeBtn icon={Camera} label="Foto" onClick={() => photoRef.current?.click()} />
         </div>
       )}
 
@@ -309,11 +288,6 @@ export function RecipeEditor({ userId, onSave, onCancel }: Props) {
 
       {stage === "form" && (
         <div className="flex flex-col gap-3">
-          {photo && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" className="h-40 w-full rounded-lg object-cover" />
-          )}
-
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground">Nombre</span>

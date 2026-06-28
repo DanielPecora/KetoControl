@@ -18,7 +18,6 @@ import {
   CookingPot,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { MealForm } from "@/components/meal-form"
 import { type DayRecord, type Meal, type FoodItem, EATING_WINDOWS, uid } from "@/lib/keto-data"
 import { parseClaudeText, parseImportFile, isImageFile, type ParsedImport } from "@/lib/import-utils"
 import { findFoodByName, scaleFood } from "@/lib/foods"
@@ -47,13 +46,10 @@ type AlState = { name: string; grams: string; foodId: string; kcal: string; prot
 const emptyAl: AlState = { name: "", grams: "", foodId: "", kcal: "", protein: "", fat: "", carbs: "", window: "almuerzo" }
 
 export function AddFood({ date, userId, updateDay, onDone }: Props) {
-  const photoRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const { foods, addFood } = useFoods(userId)
   const { recipes } = useRecipes(userId)
 
-  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null)
-  const [showForm, setShowForm] = useState(false)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState("")
   const [showPrompt, setShowPrompt] = useState(false)
@@ -70,11 +66,9 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
   const [rcPorc, setRcPorc] = useState<string>("1")
   const [rcWindow, setRcWindow] = useState<string>("almuerzo")
 
-  const busy = showForm || pasteOpen || !!preview || mode !== null
+  const busy = pasteOpen || !!preview || mode !== null
 
   function reset() {
-    setPendingPhoto(null)
-    setShowForm(false)
     setPasteOpen(false)
     setPasteText("")
     setPreview(null)
@@ -96,29 +90,12 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
     setPasteOpen(false)
   }
 
-  function handlePhotoInput(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ""
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      setPendingPhoto(reader.result as string)
-      setShowForm(true)
-    }
-    reader.readAsDataURL(file)
-  }
-
   function handleFileInput(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ""
     if (!file) return
     if (isImageFile(file)) {
-      const reader = new FileReader()
-      reader.onload = () => {
-        setPendingPhoto(reader.result as string)
-        setShowForm(true)
-      }
-      reader.readAsDataURL(file)
+      setError("Para una foto de comida, mandásela a Claude y pegá el resultado con 'Pegar de Claude'.")
       return
     }
     parseImportFile(file)
@@ -242,7 +219,6 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      <input ref={photoRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoInput} className="hidden" />
       <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.json,.txt,.md,text/plain,application/json" onChange={handleFileInput} className="hidden" />
       <datalist id="addfood-foods">
         {foods.map((f) => (
@@ -256,7 +232,6 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
           <ActionButton icon={Apple} label="Alimento" highlight onClick={() => setMode("alimento")} />
           <ActionButton icon={ChefHat} label="Receta" highlight onClick={() => setMode("receta")} />
           <ActionButton icon={ClipboardPaste} label="Pegar de Claude" onClick={() => setPasteOpen(true)} />
-          <ActionButton icon={Camera} label="Foto" onClick={() => photoRef.current?.click()} />
           <ActionButton icon={Paperclip} label="Archivo" onClick={() => fileRef.current?.click()} />
         </div>
       )}
@@ -470,8 +445,6 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
         </section>
       )}
 
-      {/* Formulario manual (foto) */}
-      {showForm && <MealForm photo={pendingPhoto} onSubmit={addMeal} onCancel={reset} />}
     </div>
   )
 }
