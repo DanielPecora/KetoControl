@@ -58,7 +58,7 @@ export function useProgress(userId: string | null) {
       if (userId) {
         supabase
           .from("progress")
-          .upsert({ id: entry.id, user_id: userId, entry })
+          .upsert({ id: entry.id, user_id: userId, entry }, { onConflict: "user_id,id" })
           .then(({ error }) => {
             if (error) console.error("guardar evolución:", error.message)
           })

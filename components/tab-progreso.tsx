@@ -104,10 +104,19 @@ export function TabProgreso({ today, profileId }: Props) {
     fillFromWeek(w)
   }
 
+  // Primera semana sin registro (1..actual); si están todas cargadas, la actual.
+  function nextEmptyWeek(): number {
+    for (let w = 1; w <= currentWeek; w++) {
+      if (!entries.some((e) => e.week === w)) return w
+    }
+    return currentWeek
+  }
+
   function openForm() {
+    const w = nextEmptyWeek()
     setShowForm(true)
-    setWeek(currentWeek)
-    fillFromWeek(currentWeek)
+    setWeek(w)
+    fillFromWeek(w)
   }
 
   function resetForm() {
