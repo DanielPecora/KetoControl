@@ -96,6 +96,8 @@ export default function Page() {
         {tab === "hoy" && (
           <TabHoy
             date={selectedDate}
+            today={today}
+            userId={userId!}
             record={record}
             updateDay={guardedUpdate}
             targets={plan.targets}

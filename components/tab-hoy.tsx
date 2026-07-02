@@ -1,10 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus, ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react"
+import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus, ChevronLeft, ChevronRight, SlidersHorizontal, Flame, Target, PartyPopper } from "lucide-react"
 import { MacroBar } from "@/components/macro-bar"
+import { QuickLog } from "@/components/quick-log"
 import {
   type DayRecord,
+  type FoodItem,
   WATER_BOTTLE_ML,
   EATING_WINDOWS,
   dayTotals,
@@ -14,13 +16,18 @@ import {
   planDayNumber,
   PLAN_WEEKS,
   magnesioDosis,
+  windowForHour,
+  uid,
 } from "@/lib/keto-data"
 import { type PlanTargets } from "@/lib/plan-defaults"
+import { useDailyInsights, type QuickFood } from "@/lib/use-daily-insights"
 import { PortionStepper } from "@/components/portion-stepper"
 import { cn } from "@/lib/utils"
 
 type Props = {
   date: string
+  today: string
+  userId: string
   record: DayRecord
   updateDay: (date: string, updater: (rec: DayRecord) => DayRecord) => void
   targets: PlanTargets
@@ -30,9 +37,30 @@ type Props = {
   onToday: () => void
 }
 
-export function TabHoy({ date, record, updateDay, targets, isToday, onPrevDay, onNextDay, onToday }: Props) {
+export function TabHoy({ date, today, userId, record, updateDay, targets, isToday, onPrevDay, onNextDay, onToday }: Props) {
   const [adjustId, setAdjustId] = useState<string | null>(null)
   const totals = dayTotals(record)
+  const { frequent, streak, adherence } = useDailyInsights(userId, today, targets.carbs)
+
+  // carga rápida: un toque suma un alimento frecuente a la ventana de la hora actual
+  function quickAdd(f: QuickFood) {
+    const win = windowForHour(new Date().getHours())
+    const item: FoodItem = {
+      id: uid(),
+      name: f.name,
+      qty: f.qty,
+      kcal: f.kcal,
+      protein: f.protein,
+      fat: f.fat,
+      carbs: f.carbs,
+    }
+    updateDay(date, (rec) => ({ ...rec, meals: [...rec.meals, { id: uid(), photo: null, window: win, items: [item] }] }))
+  }
+
+  const carbsLeft = Math.round((targets.carbs - totals.carbs) * 10) / 10
+  const kcalLeft = Math.round(targets.kcal - totals.kcal)
+  const onTarget = record.meals.length > 0 && totals.carbs <= targets.carbs
+  const nowWindow = EATING_WINDOWS.find((w) => w.key === windowForHour(new Date().getHours()))?.label ?? "comida"
   const week = planWeek(date)
   const dayNum = planDayNumber(date)
 
@@ -119,22 +147,75 @@ export function TabHoy({ date, record, updateDay, targets, isToday, onPrevDay, o
         )}
       </header>
 
+      {/* Racha + adherencia (motivación) */}
+      {isToday && streak > 0 && (
+        <section className="grid grid-cols-2 gap-3">
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-3">
+            <Flame className="size-6 shrink-0 text-warning" />
+            <div className="min-w-0">
+              <p className="text-lg font-bold leading-none tabular-nums">{streak}</p>
+              <p className="text-xs text-muted-foreground">{streak === 1 ? "día en fila" : "días en fila"}</p>
+            </div>
+          </div>
+          {adherence !== null && (
+            <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-3">
+              <Target className={cn("size-6 shrink-0", adherence >= 80 ? "text-success" : "text-warning")} />
+              <div className="min-w-0">
+                <p className="text-lg font-bold leading-none tabular-nums">{adherence}%</p>
+                <p className="text-xs text-muted-foreground">adherencia semana</p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Carga rápida de alimentos frecuentes */}
+      {isToday && <QuickLog foods={frequent} onAdd={quickAdd} />}
+
       {/* Macros */}
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Macros del día</h2>
         <div className="flex flex-col gap-3">
-          <MacroBar label="Calorías" value={totals.kcal} target={targets.kcal} unit=" kcal" />
+          <MacroBar
+            label="Calorías"
+            value={totals.kcal}
+            target={targets.kcal}
+            unit=" kcal"
+            note={record.meals.length > 0 ? (kcalLeft >= 0 ? `Te quedan ${kcalLeft} kcal` : `Te pasaste ${-kcalLeft} kcal`) : undefined}
+            noteTone={kcalLeft >= 0 ? "muted" : "warning"}
+          />
           <MacroBar label="Proteína" value={totals.protein} target={targets.protein} unit="g" />
           <MacroBar label="Grasa" value={totals.fat} target={targets.fat} unit="g" />
-          <MacroBar label="Carbs netos" value={totals.carbs} target={targets.carbs} unit="g" invert />
+          <MacroBar
+            label="Carbs netos"
+            value={totals.carbs}
+            target={targets.carbs}
+            unit="g"
+            invert
+            note={record.meals.length > 0 ? (carbsLeft >= 0 ? `Te quedan ${carbsLeft} g de carbs` : `Te pasaste ${-carbsLeft} g de carbs`) : undefined}
+            noteTone={carbsLeft >= 0 ? "success" : "warning"}
+          />
         </div>
+        {onTarget && (
+          <p className="mt-3 flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-sm font-medium text-success">
+            <PartyPopper className="size-4 shrink-0" /> ¡Día en objetivo de carbs! Seguí así.
+          </p>
+        )}
       </section>
 
       {/* Comidas registradas */}
       {record.meals.length === 0 && (
         <p className="rounded-xl border border-dashed border-border bg-card p-4 text-center text-sm text-muted-foreground">
-          Sin comidas registradas todavía. Tocá el botón{" "}
-          <span className="font-semibold text-primary">+</span> para agregar una.
+          {isToday ? (
+            <>
+              ¿Registrás tu <span className="font-semibold text-primary">{nowWindow.toLowerCase()}</span>? Tocá un atajo de arriba o el botón{" "}
+              <span className="font-semibold text-primary">+</span>.
+            </>
+          ) : (
+            <>
+              Sin comidas registradas este día. Tocá el botón <span className="font-semibold text-primary">+</span> para agregar una.
+            </>
+          )}
         </p>
       )}
       {record.meals.length > 0 && (

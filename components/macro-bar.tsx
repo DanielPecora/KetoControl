@@ -7,6 +7,8 @@ type Props = {
   target: number
   unit: string
   invert?: boolean
+  note?: string
+  noteTone?: "muted" | "success" | "warning"
 }
 
 const COLOR: Record<string, string> = {
@@ -15,7 +17,13 @@ const COLOR: Record<string, string> = {
   rojo: "bg-destructive",
 }
 
-export function MacroBar({ label, value, target, unit, invert = false }: Props) {
+const NOTE_COLOR: Record<string, string> = {
+  muted: "text-muted-foreground",
+  success: "text-success",
+  warning: "text-warning",
+}
+
+export function MacroBar({ label, value, target, unit, invert = false, note, noteTone = "muted" }: Props) {
   const pct = Math.min(100, target === 0 ? 0 : (value / target) * 100)
   const estado = statusColor(value, target, invert)
 
@@ -36,6 +44,7 @@ export function MacroBar({ label, value, target, unit, invert = false }: Props) 
           style={{ width: `${pct}%` }}
         />
       </div>
+      {note && <span className={cn("text-xs font-medium tabular-nums", NOTE_COLOR[noteTone])}>{note}</span>}
     </div>
   )
 }

@@ -64,6 +64,14 @@ export const EATING_WINDOWS = [
   { key: "cena", label: "Cena", time: "22–23h" },
 ] as const
 
+// ventana de comida sugerida según la hora del día
+export function windowForHour(h: number): string {
+  if (h < 11) return "desayuno"
+  if (h < 16) return "almuerzo"
+  if (h < 19) return "merienda"
+  return "cena"
+}
+
 // ---------- evolución física (semana a semana) ----------
 
 // medidas corporales que se pueden registrar (cm)
