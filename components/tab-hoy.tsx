@@ -16,6 +16,7 @@ import {
   magnesioDosis,
 } from "@/lib/keto-data"
 import { type PlanTargets } from "@/lib/plan-defaults"
+import { PortionStepper } from "@/components/portion-stepper"
 import { cn } from "@/lib/utils"
 
 type Props = {
@@ -216,26 +217,26 @@ export function TabHoy({ date, record, updateDay, targets, isToday, onPrevDay, o
                             ))}
                           </div>
                           {it.qty > 0 ? (
-                            <div className="mt-1.5 flex items-center gap-2">
-                              <span className="text-[11px] text-muted-foreground">Comí:</span>
-                              <input
-                                inputMode="decimal"
+                            <div className="mt-2">
+                              <PortionStepper
                                 value={Math.round(it.qty * f)}
-                                onChange={(e) => setConsumed(meal.id, it.id, (Number(e.target.value) || 0) / it.qty)}
-                                className="w-20 rounded-md border border-input bg-background px-2 py-1 text-xs tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                                onChange={(v) => setConsumed(meal.id, it.id, v / it.qty)}
+                                step={10}
+                                min={0}
+                                suffix={`g de ${it.qty}g`}
+                                size="sm"
                               />
-                              <span className="text-[11px] text-muted-foreground">g de {it.qty}g</span>
                             </div>
                           ) : (
-                            <div className="mt-1.5 flex items-center gap-2">
-                              <span className="text-[11px] text-muted-foreground">Cantidad:</span>
-                              <input
-                                inputMode="decimal"
+                            <div className="mt-2">
+                              <PortionStepper
                                 value={f}
-                                onChange={(e) => setConsumed(meal.id, it.id, Number(e.target.value) || 0)}
-                                className="w-20 rounded-md border border-input bg-background px-2 py-1 text-xs tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                                onChange={(v) => setConsumed(meal.id, it.id, v)}
+                                step={0.5}
+                                min={0}
+                                suffix="× lo cargado"
+                                size="sm"
                               />
-                              <span className="text-[11px] text-muted-foreground">× lo cargado</span>
                             </div>
                           )}
                         </div>

@@ -16,6 +16,7 @@ import {
   Save,
   Zap,
   CookingPot,
+  History,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { type DayRecord, type Meal, type FoodItem, EATING_WINDOWS, uid } from "@/lib/keto-data"
@@ -24,6 +25,8 @@ import { findFoodByName, scaleFood, foodUnit } from "@/lib/foods"
 import { useFoods } from "@/lib/use-foods"
 import { useRecipes } from "@/lib/use-recipes"
 import { recipeTotals, scaleTotals } from "@/lib/recipes"
+import { PortionStepper, formatPortion } from "@/components/portion-stepper"
+import { RepeatHistory } from "@/components/repeat-history"
 import { cn } from "@/lib/utils"
 
 type Props = {
@@ -48,7 +51,7 @@ const emptyAl: AlState = { name: "", grams: "100", foodId: "", kcal: "", protein
 export function AddFood({ date, userId, updateDay, onDone }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const { foods, addFood } = useFoods(userId)
-  const { recipes } = useRecipes(userId)
+  const { recipes, addRecipe } = useRecipes(userId)
 
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState("")
@@ -57,13 +60,13 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
   const [preview, setPreview] = useState<ParsedImport | null>(null)
   const [previewWindow, setPreviewWindow] = useState<string>("almuerzo")
   const [error, setError] = useState<string | null>(null)
-  const [mode, setMode] = useState<"alimento" | "receta" | null>(null)
+  const [mode, setMode] = useState<"alimento" | "receta" | "repetir" | null>(null)
 
   // alimento suelto
   const [al, setAl] = useState<AlState>(emptyAl)
   // receta
   const [rcId, setRcId] = useState<string>("")
-  const [rcPorc, setRcPorc] = useState<string>("1")
+  const [rcPorc, setRcPorc] = useState(1)
   const [rcWindow, setRcWindow] = useState<string>("almuerzo")
 
   const busy = pasteOpen || !!preview || mode !== null
@@ -76,7 +79,7 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
     setMode(null)
     setAl(emptyAl)
     setRcId("")
-    setRcPorc("1")
+    setRcPorc(1)
   }
 
   function openPreview(parsed: ParsedImport) {
@@ -188,13 +191,13 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
   const rcMacros = (() => {
     if (!selRecipe) return null
     const srv = Math.max(1, selRecipe.servings)
-    return scaleTotals(recipeTotals(selRecipe), n(rcPorc) / srv)
+    return scaleTotals(recipeTotals(selRecipe), rcPorc / srv)
   })()
   function addReceta() {
     if (!selRecipe || !rcMacros) return
     const item: FoodItem = {
       id: uid(),
-      name: `${selRecipe.name} (${rcPorc} porc.)`,
+      name: `${selRecipe.name} (${formatPortion(rcPorc)} porc.)`,
       qty: 0,
       kcal: Math.round(rcMacros.kcal),
       protein: Math.round(rcMacros.protein),
@@ -231,6 +234,7 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
         <div className="grid grid-cols-3 gap-2">
           <ActionButton icon={Apple} label="Alimento" highlight onClick={() => setMode("alimento")} />
           <ActionButton icon={ChefHat} label="Receta" highlight onClick={() => setMode("receta")} />
+          <ActionButton icon={History} label="Repetir día" highlight onClick={() => setMode("repetir")} />
           <ActionButton icon={ClipboardPaste} label="Pegar de Claude" onClick={() => setPasteOpen(true)} />
           <ActionButton icon={Paperclip} label="Archivo" onClick={() => fileRef.current?.click()} />
         </div>
@@ -328,16 +332,10 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
                 <p className="font-medium">{selRecipe.name}</p>
                 <button onClick={() => setRcId("")} className="text-xs text-primary">Cambiar</button>
               </div>
-              <label className="flex items-center gap-2 text-sm">
-                <span className="text-muted-foreground">Porciones:</span>
-                <input
-                  inputMode="decimal"
-                  value={rcPorc}
-                  onChange={(e) => setRcPorc(e.target.value)}
-                  className="w-20 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
-                />
-                <span className="text-xs text-muted-foreground">de {selRecipe.servings}</span>
-              </label>
+              <p className="mb-1.5 text-center text-xs text-muted-foreground">
+                Porciones <span className="tabular-nums">de {selRecipe.servings}</span>
+              </p>
+              <PortionStepper value={rcPorc} onChange={setRcPorc} suffix="porc." />
               {rcMacros && (
                 <div className="mt-2 rounded-lg bg-primary/10 p-3 text-center text-sm tabular-nums">
                   <span className="flex items-center justify-center gap-1 font-semibold text-primary">
@@ -349,11 +347,23 @@ export function AddFood({ date, userId, updateDay, onDone }: Props) {
                 </div>
               )}
               <WindowChips value={rcWindow} onChange={setRcWindow} />
-              <Button onClick={addReceta} disabled={n(rcPorc) <= 0} className="mt-3 w-full">
+              <Button onClick={addReceta} disabled={rcPorc <= 0} className="mt-3 w-full">
                 <Check className="size-4" /> Agregar al día
               </Button>
             </div>
           )}
+        </section>
+      )}
+
+      {/* Repetir comidas de otros días */}
+      {mode === "repetir" && (
+        <section className="rounded-xl border border-accent/40 bg-card p-4">
+          <PanelHeader icon={History} title="Repetir de otro día" onClose={reset} />
+          <RepeatHistory
+            today={date}
+            updateDay={updateDay}
+            onSaveRecipe={(r) => addRecipe(r)}
+          />
         </section>
       )}
 
