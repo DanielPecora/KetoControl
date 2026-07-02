@@ -18,12 +18,18 @@ import {
   type MeasureKey,
   MEASURE_FIELDS,
   PROFILE,
+  PLAN_WEEKS,
   planWeek,
+  planCellDate,
+  parseISO,
   formatCorto,
   uid,
 } from "@/lib/keto-data"
 import { useProgress } from "@/lib/use-progress"
+import { PortionStepper } from "@/components/portion-stepper"
 import { cn } from "@/lib/utils"
+
+const DOW = ["dom.", "lun.", "mar.", "mié.", "jue.", "vie.", "sáb."]
 
 type Props = { today: string; profileId: string }
 
@@ -33,11 +39,13 @@ function n(v: string): number {
 }
 
 export function TabProgreso({ today, profileId }: Props) {
-  const { entries, ready, addEntry, removeEntry } = useProgress(profileId)
+  const { entries, ready, upsertEntry, removeEntry } = useProgress(profileId)
   const photoRef = useRef<HTMLInputElement>(null)
 
+  const currentWeek = Math.max(1, Math.min(PLAN_WEEKS, planWeek(today)))
   const [showForm, setShowForm] = useState(false)
-  const [week, setWeek] = useState(String(planWeek(today)))
+  const [week, setWeek] = useState(currentWeek)
+  const [editId, setEditId] = useState<string | null>(null)
   const [weight, setWeight] = useState("")
   const [photo, setPhoto] = useState<string | null>(null)
   const [measures, setMeasures] = useState<Record<string, string>>({})
@@ -64,15 +72,54 @@ export function TabProgreso({ today, profileId }: Props) {
     reader.readAsDataURL(file)
   }
 
+  // Carga en el formulario el registro de esa semana (para editar) o lo deja vacío (semana nueva).
+  function fillFromWeek(w: number) {
+    const e = entries.find((x) => x.week === w)
+    if (e) {
+      setEditId(e.id)
+      setWeight(e.weight > 0 ? String(e.weight) : "")
+      setPhoto(e.photo)
+      const ms: Record<string, string> = {}
+      for (const f of MEASURE_FIELDS) {
+        const v = e.measures[f.key]
+        if (v) ms[f.key] = String(v)
+      }
+      setMeasures(ms)
+      setEnergy(e.energy ? String(e.energy) : "")
+      setExercise(e.exercise ?? "")
+      setNotes(e.notes ?? "")
+    } else {
+      setEditId(null)
+      setWeight("")
+      setPhoto(null)
+      setMeasures({})
+      setEnergy("")
+      setExercise("")
+      setNotes("")
+    }
+  }
+
+  function changeWeek(w: number) {
+    setWeek(w)
+    fillFromWeek(w)
+  }
+
+  function openForm() {
+    setShowForm(true)
+    setWeek(currentWeek)
+    fillFromWeek(currentWeek)
+  }
+
   function resetForm() {
     setShowForm(false)
+    setEditId(null)
     setWeight("")
     setPhoto(null)
     setMeasures({})
     setEnergy("")
     setExercise("")
     setNotes("")
-    setWeek(String(planWeek(today)))
+    setWeek(currentWeek)
   }
 
   function save() {
@@ -82,9 +129,9 @@ export function TabProgreso({ today, profileId }: Props) {
       if (v > 0) parsedMeasures[f.key] = v
     }
     const entry: ProgressEntry = {
-      id: uid(),
-      date: today,
-      week: Math.max(1, Math.round(n(week)) || planWeek(today)),
+      id: editId ?? uid(),
+      date: planCellDate(week, 0), // miércoles de esa semana del reto
+      week,
       weight: n(weight),
       photo,
       measures: parsedMeasures,
@@ -92,7 +139,7 @@ export function TabProgreso({ today, profileId }: Props) {
       exercise: exercise.trim() || undefined,
       notes: notes.trim() || undefined,
     }
-    addEntry(entry)
+    upsertEntry(entry)
     resetForm()
   }
 
@@ -103,6 +150,9 @@ export function TabProgreso({ today, profileId }: Props) {
     n(energy) > 0 ||
     !!exercise.trim() ||
     !!notes.trim()
+
+  const entryDate = planCellDate(week, 0)
+  const dowLabel = DOW[parseISO(entryDate).getDay()]
 
   if (!ready) {
     return <div className="p-4 text-sm text-muted-foreground">Cargando…</div>
@@ -147,20 +197,33 @@ export function TabProgreso({ today, profileId }: Props) {
       <input ref={photoRef} type="file" accept="image/*" capture="environment" onChange={handlePhoto} className="hidden" />
 
       {!showForm ? (
-        <Button onClick={() => setShowForm(true)} size="lg" className="h-14 w-full text-base">
-          <Plus className="size-5" /> Registrar esta semana
+        <Button onClick={openForm} size="lg" className="h-14 w-full text-base">
+          <Plus className="size-5" /> Registrar / editar semana
         </Button>
       ) : (
         <section className="rounded-xl border border-accent/40 bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-semibold">Nuevo registro · {formatCorto(today)}</h3>
+            <h3 className="font-semibold">{editId ? "Editar" : "Nuevo registro"} · Semana {week}</h3>
             <button onClick={resetForm} aria-label="Cancelar" className="rounded-md p-1 text-muted-foreground hover:text-foreground">
               <X className="size-5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <LabeledInput label="Semana" value={week} onChange={setWeek} inputMode="numeric" />
+          {/* Selector de semana del reto — la fecha se fija sola al miércoles */}
+          <div className="rounded-lg border border-border bg-background/50 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium text-muted-foreground">Semana del reto</span>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {dowLabel} {formatCorto(entryDate)}
+              </span>
+            </div>
+            <PortionStepper value={week} onChange={changeWeek} step={1} min={1} max={currentWeek} />
+            <p className={cn("mt-2 text-center text-[11px] font-medium", editId ? "text-primary" : "text-muted-foreground")}>
+              {editId ? "Ya cargaste esta semana · la vas a editar" : "Semana nueva"}
+            </p>
+          </div>
+
+          <div className="mt-3">
             <LabeledInput label="Peso (kg)" value={weight} onChange={setWeight} inputMode="decimal" placeholder="0.0" />
           </div>
 
@@ -227,7 +290,7 @@ export function TabProgreso({ today, profileId }: Props) {
           </div>
 
           <Button onClick={save} disabled={!canSave} className="mt-4 w-full">
-            <Check className="size-4" /> Guardar registro
+            <Check className="size-4" /> {editId ? "Actualizar semana" : "Guardar registro"}
           </Button>
         </section>
       )}
@@ -309,7 +372,7 @@ export function TabProgreso({ today, profileId }: Props) {
 
       {entries.length === 0 && !showForm && (
         <p className="px-2 text-center text-sm text-muted-foreground">
-          Todavía no registraste tu evolución. Tocá “Registrar esta semana” para empezar.
+          Todavía no registraste tu evolución. Tocá “Registrar / editar semana” y empezá por la Semana 1.
         </p>
       )}
 

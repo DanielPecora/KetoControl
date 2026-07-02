@@ -47,6 +47,26 @@ export function useProgress(userId: string | null) {
     [userId],
   )
 
+  // Inserta o actualiza (por id): una entrada por semana, editable sin duplicar.
+  const upsertEntry = useCallback(
+    (entry: ProgressEntry) => {
+      setEntries((prev) =>
+        prev.some((e) => e.id === entry.id)
+          ? prev.map((e) => (e.id === entry.id ? entry : e))
+          : [...prev, entry],
+      )
+      if (userId) {
+        supabase
+          .from("progress")
+          .upsert({ id: entry.id, user_id: userId, entry })
+          .then(({ error }) => {
+            if (error) console.error("guardar evolución:", error.message)
+          })
+      }
+    },
+    [userId],
+  )
+
   const removeEntry = useCallback(
     (id: string) => {
       setEntries((prev) => prev.filter((e) => e.id !== id))
@@ -63,5 +83,5 @@ export function useProgress(userId: string | null) {
     [userId],
   )
 
-  return { entries: sorted, ready, addEntry, removeEntry }
+  return { entries: sorted, ready, addEntry, upsertEntry, removeEntry }
 }
