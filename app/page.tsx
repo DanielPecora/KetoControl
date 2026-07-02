@@ -14,6 +14,7 @@ import { TabPlan } from "@/components/tab-plan"
 import { TabSemana } from "@/components/tab-semana"
 import { TabPerfil } from "@/components/tab-perfil"
 import { TabCargarDieta } from "@/components/tab-cargar-dieta"
+import { TabAjustes } from "@/components/tab-ajustes"
 import { AddFoodFab } from "@/components/add-food-fab"
 import { LoginScreen } from "@/components/login-screen"
 import { Button } from "@/components/ui/button"
@@ -115,6 +116,7 @@ export default function Page() {
         {tab === "semana" && <TabSemana userId={userId!} today={today} onPickDay={pickDay} />}
         {tab === "cargardieta" && <TabCargarDieta plan={plan} updatePlan={updatePlan} />}
         {tab === "perfil" && <TabPerfil userId={userId!} today={today} plan={plan} updatePlan={updatePlan} />}
+        {tab === "ajustes" && <TabAjustes fontSize={fontSize} setFont={setFont} />}
       </main>
 
       <AddFoodFab date={selectedDate} userId={userId!} updateDay={guardedUpdate} onAdded={() => setTab("hoy")} />
@@ -129,8 +131,6 @@ export default function Page() {
         }}
         userName={displayName}
         onSignOut={signOut}
-        fontSize={fontSize}
-        setFont={setFont}
       />
 
       {/* Confirmación al editar un día anterior */}

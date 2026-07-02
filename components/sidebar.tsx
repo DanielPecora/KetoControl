@@ -18,8 +18,8 @@ import {
   Home,
   LogOut,
   Upload,
+  Settings,
 } from "lucide-react"
-import { FONT_SIZES } from "@/lib/use-font-scale"
 import { cn } from "@/lib/utils"
 
 export type TabKey =
@@ -35,6 +35,7 @@ export type TabKey =
   | "semana"
   | "cargardieta"
   | "perfil"
+  | "ajustes"
 
 type NavItem = { key: TabKey; label: string; icon: typeof CalendarDays }
 
@@ -69,6 +70,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { key: "cargardieta", label: "Cargar mi dieta", icon: Upload },
       { key: "perfil", label: "Perfil y datos", icon: UserRound },
+      { key: "ajustes", label: "Ajustes", icon: Settings },
     ],
   },
 ]
@@ -108,8 +110,6 @@ export function Sidebar({
   onChange,
   userName,
   onSignOut,
-  fontSize,
-  setFont,
 }: {
   active: TabKey
   open: boolean
@@ -117,8 +117,6 @@ export function Sidebar({
   onChange: (tab: TabKey) => void
   userName: string
   onSignOut: () => void
-  fontSize: number
-  setFont: (px: number) => void
 }) {
   return (
     <div className={cn("fixed inset-0 z-50", open ? "pointer-events-auto" : "pointer-events-none")}>
@@ -180,26 +178,6 @@ export function Sidebar({
             </div>
           ))}
         </nav>
-
-        {/* Tamaño de letra */}
-        <div className="border-t border-border px-3 py-2.5">
-          <p className="px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tamaño de letra</p>
-          <div className="flex gap-1.5">
-            {FONT_SIZES.map((px, i) => (
-              <button
-                key={px}
-                onClick={() => setFont(px)}
-                aria-label={`Tamaño ${px}`}
-                className={cn(
-                  "flex flex-1 items-center justify-center rounded-md border py-1.5 font-bold leading-none transition-colors",
-                  fontSize === px ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground",
-                )}
-              >
-                <span style={{ fontSize: `${12 + i * 2}px` }}>A</span>
-              </button>
-            ))}
-          </div>
-        </div>
 
         {/* Cerrar sesión */}
         <div className="border-t border-border p-3">
