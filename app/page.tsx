@@ -111,7 +111,7 @@ export default function Page() {
         {tab === "recetas" && <TabRecetas userId={userId!} today={selectedDate} updateDay={guardedUpdate} />}
         {tab === "progreso" && <TabProgreso today={today} profileId={userId!} />}
         {tab === "compras" && <TabCompras userId={userId!} />}
-        {tab === "alimentos" && <TabAlimentos />}
+        {tab === "alimentos" && <TabAlimentos today={selectedDate} updateDay={guardedUpdate} />}
         {tab === "suplementos" && <TabSuplementos plan={plan} updatePlan={updatePlan} />}
         {tab === "dia1" && <TabDia1 userId={userId!} />}
         {tab === "calendario" && <TabPlan userId={userId!} today={today} onPickDay={pickDay} />}

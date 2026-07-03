@@ -1,12 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus, ChevronLeft, ChevronRight, SlidersHorizontal, Flame, Target, PartyPopper } from "lucide-react"
+import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Plus, ChevronLeft, ChevronRight, SlidersHorizontal, Flame, Target, PartyPopper, Pencil, Undo2 } from "lucide-react"
 import { MacroBar } from "@/components/macro-bar"
 import { QuickLog } from "@/components/quick-log"
+import { MealForm } from "@/components/meal-form"
 import {
   type DayRecord,
   type FoodItem,
+  type Meal,
   WATER_BOTTLE_ML,
   EATING_WINDOWS,
   dayTotals,
@@ -39,6 +41,9 @@ type Props = {
 
 export function TabHoy({ date, today, userId, record, updateDay, targets, isToday, onPrevDay, onNextDay, onToday }: Props) {
   const [adjustId, setAdjustId] = useState<string | null>(null)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [undo, setUndo] = useState<{ meal: Meal; index: number } | null>(null)
+  const [stepsDraft, setStepsDraft] = useState<string | null>(null)
   const totals = dayTotals(record)
   const { frequent, streak, adherence } = useDailyInsights(userId, today, targets.carbs)
 
@@ -68,8 +73,29 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
   const filledBottles = Math.floor(record.water / WATER_BOTTLE_ML)
   const waterMin = targets.water * 0.66
 
-  function removeMeal(id: string) {
-    updateDay(date, (rec) => ({ ...rec, meals: rec.meals.filter((m) => m.id !== id) }))
+  // borrar con opción de deshacer: se quita ya, pero se guarda para reponer
+  function removeMeal(meal: Meal, index: number) {
+    updateDay(date, (rec) => ({ ...rec, meals: rec.meals.filter((m) => m.id !== meal.id) }))
+    if (adjustId === meal.id) setAdjustId(null)
+    if (editId === meal.id) setEditId(null)
+    setUndo({ meal, index })
+    setTimeout(() => setUndo((u) => (u && u.meal.id === meal.id ? null : u)), 5000)
+  }
+
+  function undoDelete() {
+    if (!undo) return
+    const { meal, index } = undo
+    updateDay(date, (rec) => {
+      const meals = [...rec.meals]
+      meals.splice(Math.min(index, meals.length), 0, meal)
+      return { ...rec, meals }
+    })
+    setUndo(null)
+  }
+
+  function saveMeal(m: Meal) {
+    updateDay(date, (rec) => ({ ...rec, meals: rec.meals.map((x) => (x.id === m.id ? m : x)) }))
+    setEditId(null)
   }
 
   // graduar cuánto se consumió realmente de un alimento (factor 0–1.5)
@@ -221,7 +247,7 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
       {record.meals.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold text-muted-foreground">Comidas del día</h2>
-          {record.meals.map((meal) => {
+          {record.meals.map((meal, index) => {
             const t = mealTotals(meal)
             const win = EATING_WINDOWS.find((w) => w.key === meal.window)
             return (
@@ -240,21 +266,37 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
                       <span className="text-xs font-medium uppercase tracking-wide text-primary">
                         {win?.label ?? meal.window}
                       </span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-0.5">
                         <button
-                          onClick={() => setAdjustId(adjustId === meal.id ? null : meal.id)}
+                          onClick={() => {
+                            setEditId(editId === meal.id ? null : meal.id)
+                            setAdjustId(null)
+                          }}
+                          aria-label="Editar comida"
+                          className={cn(
+                            "rounded-lg p-2.5 hover:text-primary",
+                            editId === meal.id ? "text-primary" : "text-muted-foreground",
+                          )}
+                        >
+                          <Pencil className="size-4" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setAdjustId(adjustId === meal.id ? null : meal.id)
+                            setEditId(null)
+                          }}
                           aria-label="Graduar consumo"
                           className={cn(
-                            "rounded p-1 hover:text-primary",
+                            "rounded-lg p-2.5 hover:text-primary",
                             adjustId === meal.id ? "text-primary" : "text-muted-foreground",
                           )}
                         >
                           <SlidersHorizontal className="size-4" />
                         </button>
                         <button
-                          onClick={() => removeMeal(meal.id)}
+                          onClick={() => removeMeal(meal, index)}
                           aria-label="Eliminar comida"
-                          className="rounded p-1 text-muted-foreground hover:text-destructive"
+                          className="ml-1 rounded-lg p-2.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
                           <Trash2 className="size-4" />
                         </button>
@@ -269,6 +311,18 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
                     </p>
                   </div>
                 </div>
+
+                {editId === meal.id && (
+                  <div className="border-t border-border p-3">
+                    <MealForm
+                      initialMeal={meal}
+                      title="Editar comida"
+                      submitLabel="Guardar cambios"
+                      onSubmit={saveMeal}
+                      onCancel={() => setEditId(null)}
+                    />
+                  </div>
+                )}
 
                 {adjustId === meal.id && (
                   <div className="flex flex-col gap-3 border-t border-border bg-background/40 p-3">
@@ -422,9 +476,16 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
         <input
           type="number"
           inputMode="numeric"
-          value={record.steps || ""}
+          value={stepsDraft ?? (record.steps ? String(record.steps) : "")}
           placeholder="Ingresar pasos"
-          onChange={(e) => setSteps(Number(e.target.value))}
+          onChange={(e) => setStepsDraft(e.target.value)}
+          onBlur={() => {
+            if (stepsDraft !== null) {
+              const v = stepsDraft.trim()
+              if (v !== "") setSteps(Number(v.replace(",", ".")) || 0)
+              setStepsDraft(null)
+            }
+          }}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
         />
       </section>
@@ -464,6 +525,21 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
           className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
         />
       </section>
+
+      {/* Toast: deshacer eliminación de comida */}
+      {undo && (
+        <div className="fixed inset-x-0 bottom-24 z-40 mx-auto flex max-w-[430px] items-center justify-between gap-3 px-4">
+          <div className="flex flex-1 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-lg">
+            <span className="text-sm">Comida eliminada</span>
+            <button
+              onClick={undoDelete}
+              className="flex items-center gap-1.5 text-sm font-semibold text-primary active:scale-95"
+            >
+              <Undo2 className="size-4" /> Deshacer
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

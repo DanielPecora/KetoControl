@@ -11,6 +11,7 @@ import {
   TrendingDown,
   TrendingUp,
   Check,
+  Pencil,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -117,6 +118,13 @@ export function TabProgreso({ today, profileId }: Props) {
     setShowForm(true)
     setWeek(w)
     fillFromWeek(w)
+  }
+
+  // abrir el formulario cargado con una semana ya registrada (desde el historial)
+  function editWeek(w: number) {
+    setShowForm(true)
+    changeWeek(w)
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
   function resetForm() {
@@ -333,13 +341,22 @@ export function TabProgreso({ today, profileId }: Props) {
                       <span className="text-xs font-medium uppercase tracking-wide text-primary">
                         Semana {e.week} · {formatCorto(e.date)}
                       </span>
-                      <button
-                        onClick={() => removeEntry(e.id)}
-                        aria-label="Eliminar registro"
-                        className="rounded p-1 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="size-4" />
-                      </button>
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          onClick={() => editWeek(e.week)}
+                          aria-label="Editar semana"
+                          className="rounded-lg p-2 text-muted-foreground hover:text-primary"
+                        >
+                          <Pencil className="size-4" />
+                        </button>
+                        <button
+                          onClick={() => removeEntry(e.id)}
+                          aria-label="Eliminar registro"
+                          className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      </div>
                     </div>
                     {e.weight > 0 && (
                       <p className="mt-0.5 flex items-center gap-2">

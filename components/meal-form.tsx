@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button"
 import { type FoodItem, type Meal, uid, EATING_WINDOWS, mealTotals } from "@/lib/keto-data"
 
 type Props = {
-  photo: string | null
+  photo?: string | null
+  initialMeal?: Meal
+  title?: string
+  submitLabel?: string
   onSubmit: (meal: Meal) => void
   onCancel: () => void
 }
@@ -25,14 +28,28 @@ function emptyRow(): Row {
   return { id: uid(), name: "", qty: "", kcal: "", protein: "", fat: "", carbs: "" }
 }
 
+function rowFromItem(it: FoodItem): Row {
+  return {
+    id: it.id,
+    name: it.name,
+    qty: it.qty ? String(it.qty) : "",
+    kcal: String(it.kcal),
+    protein: String(it.protein),
+    fat: String(it.fat),
+    carbs: String(it.carbs),
+  }
+}
+
 function n(v: string): number {
   const x = Number(v.replace(",", "."))
   return Number.isFinite(x) ? x : 0
 }
 
-export function MealForm({ photo, onSubmit, onCancel }: Props) {
-  const [window_, setWindow] = useState<string>("almuerzo")
-  const [rows, setRows] = useState<Row[]>([emptyRow()])
+export function MealForm({ photo = null, initialMeal, title = "Registrar comida", submitLabel = "Agregar al registro de hoy", onSubmit, onCancel }: Props) {
+  const [window_, setWindow] = useState<string>(initialMeal?.window ?? "almuerzo")
+  const [rows, setRows] = useState<Row[]>(() =>
+    initialMeal && initialMeal.items.length > 0 ? initialMeal.items.map(rowFromItem) : [emptyRow()],
+  )
 
   const items: FoodItem[] = rows
     .filter((r) => r.name.trim())
@@ -54,13 +71,13 @@ export function MealForm({ photo, onSubmit, onCancel }: Props) {
 
   function handleSubmit() {
     if (items.length === 0) return
-    onSubmit({ id: uid(), photo, window: window_, items })
+    onSubmit({ id: initialMeal?.id ?? uid(), photo: initialMeal?.photo ?? photo, window: window_, items })
   }
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-base font-semibold">Registrar comida</h3>
+        <h3 className="text-base font-semibold">{title}</h3>
         <button
           onClick={onCancel}
           aria-label="Cancelar"
@@ -141,7 +158,7 @@ export function MealForm({ photo, onSubmit, onCancel }: Props) {
       </div>
 
       <Button onClick={handleSubmit} disabled={items.length === 0} className="mt-3 w-full">
-        Agregar al registro de hoy
+        {submitLabel}
       </Button>
     </div>
   )

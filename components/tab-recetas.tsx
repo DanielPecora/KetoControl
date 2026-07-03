@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useState } from "react"
+import { useState } from "react"
 import {
   ChefHat,
   Plus,
@@ -12,6 +12,8 @@ import {
   CookingPot,
   Copy,
   Sparkles,
+  Search,
+  ChevronDown,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { RecipeEditor } from "@/components/recipe-editor"
@@ -54,6 +56,8 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
   const [qPorc, setQPorc] = useState(1)
   const [qWindow, setQWindow] = useState("almuerzo")
   const [justAdded, setJustAdded] = useState<string | null>(null)
+  const [search, setSearch] = useState("")
+  const [showBuiltin, setShowBuiltin] = useState(false)
 
   const selected = recipes.find((r) => r.id === selectedId) ?? null
 
@@ -106,6 +110,93 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
     )
   }
 
+  const q = search.trim().toLowerCase()
+  const match = (r: Recipe) =>
+    !q || r.name.toLowerCase().includes(q) || r.ingredients.some((i) => i.name.toLowerCase().includes(q))
+  const userRecipes = recipes.filter((r) => !isBuiltinRecipe(r.id) && match(r))
+  const builtinRecipes = recipes.filter((r) => isBuiltinRecipe(r.id) && match(r))
+  const builtinOpen = q !== "" || showBuiltin || userRecipes.length === 0
+
+  function renderCard(r: Recipe) {
+    const t = recipeTotals(r)
+    const srv = Math.max(1, r.servings)
+    const builtin = isBuiltinRecipe(r.id)
+    return (
+      <article key={r.id} className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex items-stretch">
+          <button onClick={() => setSelectedId(r.id)} className="flex flex-1 gap-3 p-3 text-left active:scale-[0.99]">
+            {r.photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={r.photo} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
+            ) : (
+              <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-muted">
+                <CookingPot className="size-6 text-muted-foreground" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 font-semibold">
+                <span className="truncate">{r.name}</span>
+                {builtin && (
+                  <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-accent">
+                    App
+                  </span>
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {r.servings} {r.servings === 1 ? "porción" : "porciones"} · {r.ingredients.length} ingred.
+              </p>
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                Porción: {Math.round(t.kcal / srv)} kcal · {Math.round(t.protein / srv)}P ·{" "}
+                {Math.round((t.carbs / srv) * 10) / 10}C
+              </p>
+            </div>
+          </button>
+          <button
+            onClick={() => {
+              setQuickId(quickId === r.id ? null : r.id)
+              setQPorc(1)
+            }}
+            aria-label="Agregar a hoy"
+            className={cn(
+              "flex w-14 shrink-0 flex-col items-center justify-center gap-0.5 border-l border-border text-[10px] font-medium transition-colors",
+              justAdded === r.id ? "bg-success/15 text-success" : "text-primary hover:bg-muted",
+            )}
+          >
+            {justAdded === r.id ? <CheckCircle2 className="size-5" /> : <Plus className="size-5" />}
+            {justAdded === r.id ? "Listo" : "A hoy"}
+          </button>
+        </div>
+
+        {quickId === r.id && (
+          <div className="border-t border-border bg-background/40 p-3">
+            <p className="mb-1.5 text-center text-xs text-muted-foreground">Porciones</p>
+            <PortionStepper value={qPorc} onChange={setQPorc} suffix="porc." />
+            <p className="mt-1.5 text-center text-xs tabular-nums text-muted-foreground">
+              = {Math.round((t.kcal / srv) * qPorc)} kcal
+            </p>
+            <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+              {EATING_WINDOWS.map((w) => (
+                <button
+                  key={w.key}
+                  onClick={() => setQWindow(w.key)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
+                    qWindow === w.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+            <Button onClick={() => quickAdd(r)} disabled={qPorc <= 0} size="sm" className="mt-2 w-full">
+              <Plus className="size-4" /> Agregar al día
+            </Button>
+          </div>
+        )}
+      </article>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4 p-4">
       <header className="rounded-xl bg-gradient-to-br from-primary/25 to-card p-4">
@@ -130,102 +221,43 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
         </Button>
       )}
 
-      {recipes.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          {recipes.map((r, idx) => {
-            const t = recipeTotals(r)
-            const srv = Math.max(1, r.servings)
-            const builtin = isBuiltinRecipe(r.id)
-            const showHeader = idx === 0 || isBuiltinRecipe(recipes[idx - 1].id) !== builtin
-            return (
-              <Fragment key={r.id}>
-                {showHeader && (
-                  <h2 className="mt-1 text-sm font-semibold text-muted-foreground">
-                    {builtin ? "Recetas de la app" : "Tus recetas"}
-                  </h2>
-                )}
-                <article className="overflow-hidden rounded-xl border border-border bg-card">
-                <div className="flex items-stretch">
-                  <button onClick={() => setSelectedId(r.id)} className="flex flex-1 gap-3 p-3 text-left active:scale-[0.99]">
-                    {r.photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={r.photo} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
-                    ) : (
-                      <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-muted">
-                        <CookingPot className="size-6 text-muted-foreground" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 font-semibold">
-                        <span className="truncate">{r.name}</span>
-                        {builtin && (
-                          <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-accent">
-                            App
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {r.servings} {r.servings === 1 ? "porción" : "porciones"} · {r.ingredients.length} ingred.
-                      </p>
-                      <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                        Porción: {Math.round(t.kcal / srv)} kcal · {Math.round(t.protein / srv)}P ·{" "}
-                        {Math.round((t.carbs / srv) * 10) / 10}C
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setQuickId(quickId === r.id ? null : r.id)
-                      setQPorc(1)
-                    }}
-                    aria-label="Agregar a hoy"
-                    className={cn(
-                      "flex w-14 shrink-0 flex-col items-center justify-center gap-0.5 border-l border-border text-[10px] font-medium transition-colors",
-                      justAdded === r.id ? "bg-success/15 text-success" : "text-primary hover:bg-muted",
-                    )}
-                  >
-                    {justAdded === r.id ? <CheckCircle2 className="size-5" /> : <Plus className="size-5" />}
-                    {justAdded === r.id ? "Listo" : "A hoy"}
-                  </button>
-                </div>
+      {/* Buscador */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar receta o ingrediente…"
+          className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+        />
+      </div>
 
-                {quickId === r.id && (
-                  <div className="border-t border-border bg-background/40 p-3">
-                    <p className="mb-1.5 text-center text-xs text-muted-foreground">Porciones</p>
-                    <PortionStepper value={qPorc} onChange={setQPorc} suffix="porc." />
-                    <p className="mt-1.5 text-center text-xs tabular-nums text-muted-foreground">
-                      = {Math.round((t.kcal / srv) * qPorc)} kcal
-                    </p>
-                    <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-                      {EATING_WINDOWS.map((w) => (
-                        <button
-                          key={w.key}
-                          onClick={() => setQWindow(w.key)}
-                          className={cn(
-                            "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
-                            qWindow === w.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-                          )}
-                        >
-                          {w.label}
-                        </button>
-                      ))}
-                    </div>
-                    <Button onClick={() => quickAdd(r)} disabled={qPorc <= 0} size="sm" className="mt-2 w-full">
-                      <Plus className="size-4" /> Agregar al día
-                    </Button>
-                  </div>
-                )}
-                </article>
-              </Fragment>
-            )
-          })}
+      {/* Tus recetas */}
+      {userRecipes.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-muted-foreground">Tus recetas</h2>
+          {userRecipes.map(renderCard)}
         </section>
-      ) : (
-        !adding && (
-          <p className="px-2 text-center text-sm text-muted-foreground">
-            Todavía no tenés recetas. Tocá “Agregar receta” y cargala como quieras (pegando de Claude, archivo, foto o a mano).
-          </p>
-        )
+      )}
+
+      {/* Recetas de la app (colapsable) */}
+      {builtinRecipes.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <button
+            onClick={() => setShowBuiltin((s) => !s)}
+            className="flex items-center justify-between text-sm font-semibold text-muted-foreground"
+          >
+            <span>Recetas de la app ({builtinRecipes.length})</span>
+            <ChevronDown className={cn("size-4 transition-transform", builtinOpen && "rotate-180")} />
+          </button>
+          {builtinOpen && builtinRecipes.map(renderCard)}
+        </section>
+      )}
+
+      {userRecipes.length === 0 && builtinRecipes.length === 0 && (
+        <p className="px-2 text-center text-sm text-muted-foreground">
+          {search ? `Sin resultados para “${search}”.` : "Todavía no hay recetas."}
+        </p>
       )}
     </div>
   )

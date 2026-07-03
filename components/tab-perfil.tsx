@@ -38,6 +38,7 @@ const TARGET_FIELDS: { key: keyof PlanTargets; label: string }[] = [
 export function TabPerfil({ userId, today, plan, updatePlan }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [msgError, setMsgError] = useState(false)
   const [busy, setBusy] = useState(false)
   const week = planWeek(today)
   const dayNum = planDayNumber(today)
@@ -89,15 +90,20 @@ export function TabPerfil({ userId, today, plan, updatePlan }: Props) {
     setEditTargets(false)
   }
 
+  function notify(text: string, error = false) {
+    setMsg(text)
+    setMsgError(error)
+  }
+
   async function handleExport() {
     setBusy(true)
-    setMsg("Preparando exportación…")
+    notify("Preparando exportación…")
     try {
       const all = await fetchAllDays()
       exportStore(all)
-      setMsg(`Exportados ${Object.keys(all).length} días.`)
+      notify(`Exportados ${Object.keys(all).length} días.`)
     } catch {
-      setMsg("No se pudo exportar.")
+      notify("No se pudo exportar.", true)
     }
     setBusy(false)
   }
@@ -107,15 +113,15 @@ export function TabPerfil({ userId, today, plan, updatePlan }: Props) {
     e.target.value = ""
     if (!file) return
     setBusy(true)
-    setMsg("Importando…")
+    notify("Importando…")
     ;(async () => {
       try {
         const current = await fetchAllDays()
         const next = await importHistorial(file, current)
         await upsertDays(userId, next)
-        setMsg(`Historial importado: ${Object.keys(next).length} días en total.`)
+        notify(`Historial importado: ${Object.keys(next).length} días en total.`)
       } catch {
-        setMsg("No se pudo importar el archivo.")
+        notify("No se pudo importar el archivo.", true)
       }
       setBusy(false)
     })()
@@ -225,7 +231,7 @@ export function TabPerfil({ userId, today, plan, updatePlan }: Props) {
             <Upload className="size-4" /> Importar historial (.xlsx)
           </Button>
         </div>
-        {msg && <p className="mt-2 text-xs text-success">{msg}</p>}
+        {msg && <p className={`mt-2 text-xs ${msgError ? "text-destructive" : "text-success"}`}>{msg}</p>}
       </section>
     </div>
   )
