@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { type Recipe } from "./recipes"
+import { DEFAULT_RECIPES } from "./default-recipes"
 import { supabase } from "./supabase"
 
 // Recetas en Supabase (tabla "recipes"), cargadas al entrar a la solapa.
@@ -31,8 +32,9 @@ export function useRecipes(userId: string | null) {
     }
   }, [userId])
 
-  // más nuevas primero
-  const sorted = [...recipes].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))
+  // primero las tuyas (más nuevas arriba), después la biblioteca incorporada
+  const sortedUser = [...recipes].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))
+  const merged = [...sortedUser, ...DEFAULT_RECIPES]
 
   const addRecipe = useCallback(
     (recipe: Recipe) => {
@@ -65,5 +67,5 @@ export function useRecipes(userId: string | null) {
     [userId],
   )
 
-  return { recipes: sorted, ready, addRecipe, removeRecipe }
+  return { recipes: merged, ready, addRecipe, removeRecipe }
 }

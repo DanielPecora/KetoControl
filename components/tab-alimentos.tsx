@@ -7,10 +7,12 @@ import {
   KETO_FOODS_DB,
   KETO_CATEGORIES,
   macroPercents,
+  portionMacros,
   ketoLevel,
   KETO_LEVEL_META,
   type KetoFood,
 } from "@/lib/keto-foods"
+import { foodUnit } from "@/lib/foods"
 import { cn } from "@/lib/utils"
 
 type View = "base" | "plan" | "listas"
@@ -78,7 +80,7 @@ export function TabAlimentos() {
             <Dot cls="bg-accent" txt="Grasa" />
             <Dot cls="bg-primary" txt="Proteína" />
             <Dot cls="bg-destructive" txt="Carbs" />
-            <span className="text-muted-foreground/70">· valores por 100 g · carbs netos</span>
+            <span className="text-muted-foreground/70">· 100 g y porción · carbs netos</span>
           </div>
 
           {/* Lista */}
@@ -175,6 +177,7 @@ export function TabAlimentos() {
 
 function FoodCard({ f }: { f: KetoFood }) {
   const p = macroPercents(f)
+  const pm = portionMacros(f)
   const lvl = ketoLevel(f)
   const meta = KETO_LEVEL_META[lvl]
   const badge =
@@ -194,6 +197,16 @@ function FoodCard({ f }: { f: KetoFood }) {
         <span>{f.kcal} kcal/100g</span>
         <span>
           G {f.fat} · P {f.protein} · C {f.carbs}
+        </span>
+      </div>
+      {/* porción típica */}
+      <div className="mt-1.5 flex items-center justify-between rounded-md bg-background px-2 py-1 text-[11px] tabular-nums">
+        <span className="text-muted-foreground">
+          Porción: <span className="font-medium text-foreground">{f.portionLabel}</span> ({f.portion}
+          {foodUnit(f.name)})
+        </span>
+        <span className="font-semibold text-primary">
+          {pm.kcal} kcal · {pm.carbs}C
         </span>
       </div>
       {/* barra de proporción de macros */}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import {
   ChefHat,
   Plus,
@@ -10,6 +10,8 @@ import {
   Scale,
   CheckCircle2,
   CookingPot,
+  Copy,
+  Sparkles,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { RecipeEditor } from "@/components/recipe-editor"
@@ -24,6 +26,8 @@ import {
   MIN_MEAL_KCAL,
 } from "@/lib/recipes"
 import { useRecipes } from "@/lib/use-recipes"
+import { isBuiltinRecipe } from "@/lib/default-recipes"
+import { macroPercents, ketoLevel, KETO_LEVEL_META } from "@/lib/keto-foods"
 import { PortionStepper, formatPortion } from "@/components/portion-stepper"
 import { cn } from "@/lib/utils"
 
@@ -72,6 +76,17 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
     setTimeout(() => setJustAdded(null), 2000)
   }
 
+  // copia una receta de la app a "mis recetas" (editable/borrable)
+  function copyRecipe(r: Recipe) {
+    addRecipe({
+      ...r,
+      id: uid(),
+      createdAt: today,
+      ingredients: r.ingredients.map((it) => ({ ...it, id: uid() })),
+    })
+    setSelectedId(null)
+  }
+
   if (!ready) return <div className="p-4 text-sm text-muted-foreground">Cargando…</div>
 
   if (selected) {
@@ -80,6 +95,8 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
         recipe={selected}
         today={today}
         updateDay={updateDay}
+        builtin={isBuiltinRecipe(selected.id)}
+        onCopy={() => copyRecipe(selected)}
         onBack={() => setSelectedId(null)}
         onDelete={() => {
           removeRecipe(selected.id)
@@ -115,11 +132,19 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
 
       {recipes.length > 0 ? (
         <section className="flex flex-col gap-3">
-          {recipes.map((r) => {
+          {recipes.map((r, idx) => {
             const t = recipeTotals(r)
             const srv = Math.max(1, r.servings)
+            const builtin = isBuiltinRecipe(r.id)
+            const showHeader = idx === 0 || isBuiltinRecipe(recipes[idx - 1].id) !== builtin
             return (
-              <article key={r.id} className="overflow-hidden rounded-xl border border-border bg-card">
+              <Fragment key={r.id}>
+                {showHeader && (
+                  <h2 className="mt-1 text-sm font-semibold text-muted-foreground">
+                    {builtin ? "Recetas de la app" : "Tus recetas"}
+                  </h2>
+                )}
+                <article className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex items-stretch">
                   <button onClick={() => setSelectedId(r.id)} className="flex flex-1 gap-3 p-3 text-left active:scale-[0.99]">
                     {r.photo ? (
@@ -131,7 +156,14 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{r.name}</p>
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <span className="truncate">{r.name}</span>
+                        {builtin && (
+                          <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-accent">
+                            App
+                          </span>
+                        )}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {r.servings} {r.servings === 1 ? "porción" : "porciones"} · {r.ingredients.length} ingred.
                       </p>
@@ -183,7 +215,8 @@ export function TabRecetas({ userId, today, updateDay }: Props) {
                     </Button>
                   </div>
                 )}
-              </article>
+                </article>
+              </Fragment>
             )
           })}
         </section>
@@ -202,18 +235,33 @@ function RecipeDetail({
   recipe,
   today,
   updateDay,
+  builtin,
+  onCopy,
   onBack,
   onDelete,
 }: {
   recipe: Recipe
   today: string
   updateDay: Props["updateDay"]
+  builtin: boolean
+  onCopy: () => void
   onBack: () => void
   onDelete: () => void
 }) {
   const total = recipeTotals(recipe)
   const weight = recipeWeight(recipe)
   const srv = Math.max(1, recipe.servings)
+
+  // análisis de distribución de macros + nivel keto
+  const mp = macroPercents(total)
+  const carbsPer100 = weight > 0 ? (total.carbs / weight) * 100 : total.carbs / srv
+  const meta = KETO_LEVEL_META[ketoLevel({ carbs: carbsPer100 })]
+  const ketoBadge =
+    meta.tone === "success"
+      ? "bg-success/15 text-success"
+      : meta.tone === "warning"
+        ? "bg-warning/15 text-warning"
+        : "bg-destructive/15 text-destructive"
 
   const [targetKcal, setTargetKcal] = useState(MEAL_TARGETS[1].kcal)
   const [window_, setWindow] = useState("almuerzo")
@@ -271,10 +319,40 @@ function RecipeDetail({
               {weight > 0 ? ` · ~${weight} g totales` : ""}
             </p>
           </div>
-          <button onClick={onDelete} aria-label="Eliminar receta" className="rounded p-1.5 text-muted-foreground hover:text-destructive">
-            <Trash2 className="size-5" />
-          </button>
+          {builtin ? (
+            <button onClick={onCopy} className="flex shrink-0 items-center gap-1 rounded-lg bg-accent/15 px-2 py-1.5 text-xs font-medium text-accent">
+              <Copy className="size-4" /> Copiar
+            </button>
+          ) : (
+            <button onClick={onDelete} aria-label="Eliminar receta" className="rounded p-1.5 text-muted-foreground hover:text-destructive">
+              <Trash2 className="size-5" />
+            </button>
+          )}
         </div>
+
+        {builtin && (
+          <p className="flex items-center gap-2 rounded-lg border border-accent/30 bg-accent/5 px-3 py-2 text-xs text-muted-foreground">
+            <Sparkles className="size-3.5 shrink-0 text-accent" /> Receta de la app. Copiala a “mis recetas” para editarla.
+          </p>
+        )}
+
+        {/* Distribución de macros */}
+        <section className="rounded-xl border border-border bg-card p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-muted-foreground">Distribución de macros</h2>
+            <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", ketoBadge)}>{meta.label}</span>
+          </div>
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-muted">
+            <div className="bg-accent" style={{ width: `${mp.fat}%` }} />
+            <div className="bg-primary" style={{ width: `${mp.protein}%` }} />
+            <div className="bg-destructive" style={{ width: `${mp.carbs}%` }} />
+          </div>
+          <div className="mt-1.5 flex gap-3 text-[11px] tabular-nums text-muted-foreground">
+            <span>Grasa {mp.fat}%</span>
+            <span>Prot {mp.protein}%</span>
+            <span>Carbs {mp.carbs}%</span>
+          </div>
+        </section>
 
         {/* Macros totales y por porción */}
         <section className="grid grid-cols-2 gap-3">
