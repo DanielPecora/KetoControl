@@ -28,6 +28,7 @@ import {
 } from "@/lib/keto-data"
 import { useProgress } from "@/lib/use-progress"
 import { PortionStepper } from "@/components/portion-stepper"
+import { TrainingSummary } from "@/components/training-summary"
 import { cn } from "@/lib/utils"
 
 const DOW = ["dom.", "lun.", "mar.", "mié.", "jue.", "vie.", "sáb."]
@@ -198,6 +199,9 @@ export function TabProgreso({ today, profileId }: Props) {
 
       {/* Gráfico de peso */}
       {withWeight.length >= 2 && <WeightChart entries={withWeight} />}
+
+      {/* Resumen de entrenamiento por semana (derivado de los días) */}
+      <TrainingSummary profileId={profileId} today={today} />
 
       {/* Comparación de fotos */}
       {firstPhoto && lastPhoto && firstPhoto.id !== lastPhoto.id && (

@@ -48,6 +48,58 @@ export type Supplements = {
   omega3Cena: boolean
 }
 
+// ---------- entrenamiento (registro diario) ----------
+
+export type WorkoutType = "pesas" | "correr" | "cardio"
+export type WorkoutIntensity = "suave" | "moderado" | "intenso"
+
+export type Workout = {
+  id: string
+  type: WorkoutType
+  minutes: number
+  intensity: WorkoutIntensity
+  kcal: number // estimación informativa: NO se suma al presupuesto de calorías
+  note?: string
+}
+
+export const WORKOUT_TYPES: {
+  key: WorkoutType
+  label: string
+  hint: string
+}[] = [
+  { key: "pesas", label: "Pesas", hint: "Fuerza / musculación (sala de pesas)" },
+  { key: "correr", label: "Correr", hint: "Salir a correr o trotar" },
+  { key: "cardio", label: "Cardio", hint: "Bici, elíptico, natación u otro aeróbico" },
+]
+
+export const WORKOUT_INTENSITIES: {
+  key: WorkoutIntensity
+  label: string
+  hint: string
+}[] = [
+  { key: "suave", label: "Suave", hint: "Podés hablar tranquilo mientras entrenás" },
+  { key: "moderado", label: "Moderado", hint: "Te cuesta un poco hablar, respirás fuerte" },
+  { key: "intenso", label: "Intenso", hint: "Al límite: casi no podés hablar" },
+]
+
+// METs por tipo e intensidad (Compendium of Physical Activities, aprox.)
+const MET_TABLE: Record<WorkoutType, Record<WorkoutIntensity, number>> = {
+  pesas: { suave: 3.5, moderado: 5, intenso: 6 },
+  correr: { suave: 7, moderado: 9, intenso: 11 },
+  cardio: { suave: 5, moderado: 7, intenso: 9 },
+}
+
+// calorías quemadas ≈ MET × peso(kg) × horas. Es una estimación, no una medición.
+export function estimateWorkoutKcal(
+  type: WorkoutType,
+  intensity: WorkoutIntensity,
+  minutes: number,
+  weightKg: number,
+): number {
+  const met = MET_TABLE[type][intensity]
+  return Math.max(0, Math.round(met * weightKg * (minutes / 60)))
+}
+
 export type DayRecord = {
   date: string // YYYY-MM-DD
   meals: Meal[]
@@ -55,6 +107,7 @@ export type DayRecord = {
   steps: number
   supplements: Supplements
   notes: string
+  workouts?: Workout[] // opcional: días previos guardados no lo tienen
 }
 
 export const EATING_WINDOWS = [
@@ -227,6 +280,49 @@ export function round1(n: number): number {
   return Math.round(n * 10) / 10
 }
 
+// calorías quemadas estimadas en el día (suma de entrenamientos)
+export function dayWorkoutKcal(rec: DayRecord | undefined): number {
+  if (!rec?.workouts) return 0
+  return rec.workouts.reduce((s, w) => s + (w.kcal || 0), 0)
+}
+
+// minutos totales de entrenamiento del día
+export function dayWorkoutMinutes(rec: DayRecord | undefined): number {
+  if (!rec?.workouts) return 0
+  return rec.workouts.reduce((s, w) => s + (w.minutes || 0), 0)
+}
+
+// resumen de entrenamiento por semana del plan, derivado de los días registrados
+export type WeekWorkoutSummary = {
+  week: number
+  sessions: number
+  minutes: number
+  kcal: number
+  byType: Record<WorkoutType, number> // sesiones por tipo
+}
+
+export function weeklyWorkoutSummaries(store: Store): WeekWorkoutSummary[] {
+  const map = new Map<number, WeekWorkoutSummary>()
+  for (const date of Object.keys(store)) {
+    const workouts = store[date]?.workouts
+    if (!workouts?.length) continue
+    const w = planWeek(date)
+    if (w < 1) continue
+    let s = map.get(w)
+    if (!s) {
+      s = { week: w, sessions: 0, minutes: 0, kcal: 0, byType: { pesas: 0, correr: 0, cardio: 0 } }
+      map.set(w, s)
+    }
+    for (const wk of workouts) {
+      s.sessions += 1
+      s.minutes += wk.minutes || 0
+      s.kcal += wk.kcal || 0
+      s.byType[wk.type] += 1
+    }
+  }
+  return [...map.values()].sort((a, b) => a.week - b.week)
+}
+
 // estado de color según desvío del objetivo (verde/amarillo/rojo)
 export function statusColor(value: number, target: number, invert = false): "verde" | "amarillo" | "rojo" {
   const ratio = target === 0 ? 0 : value / target
@@ -285,6 +381,7 @@ export function emptyDay(date: string): DayRecord {
     steps: 0,
     supplements: { magnesio: false, omega3Almuerzo: false, omega3Cena: false },
     notes: "",
+    workouts: [],
   }
 }
 

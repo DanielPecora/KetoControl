@@ -5,10 +5,13 @@ import { Droplet, Footprints, Pill, Trash2, Camera, Check, GlassWater, Minus, Pl
 import { MacroBar } from "@/components/macro-bar"
 import { QuickLog } from "@/components/quick-log"
 import { MealForm } from "@/components/meal-form"
+import { WorkoutLog } from "@/components/workout-log"
+import { InfoTip } from "@/components/info-tip"
 import {
   type DayRecord,
   type FoodItem,
   type Meal,
+  type Workout,
   WATER_BOTTLE_ML,
   EATING_WINDOWS,
   dayTotals,
@@ -33,13 +36,14 @@ type Props = {
   record: DayRecord
   updateDay: (date: string, updater: (rec: DayRecord) => DayRecord) => void
   targets: PlanTargets
+  weightKg: number
   isToday: boolean
   onPrevDay: () => void
   onNextDay: () => void
   onToday: () => void
 }
 
-export function TabHoy({ date, today, userId, record, updateDay, targets, isToday, onPrevDay, onNextDay, onToday }: Props) {
+export function TabHoy({ date, today, userId, record, updateDay, targets, weightKg, isToday, onPrevDay, onNextDay, onToday }: Props) {
   const [adjustId, setAdjustId] = useState<string | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [undo, setUndo] = useState<{ meal: Meal; index: number } | null>(null)
@@ -127,6 +131,10 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
     updateDay(date, (rec) => ({ ...rec, steps: Math.max(0, v) }))
   }
 
+  function updateWorkouts(updater: (list: Workout[]) => Workout[]) {
+    updateDay(date, (rec) => ({ ...rec, workouts: updater(rec.workouts ?? []) }))
+  }
+
   function toggleSupp(key: keyof DayRecord["supplements"]) {
     updateDay(date, (rec) => ({
       ...rec,
@@ -180,7 +188,13 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
             <Flame className="size-6 shrink-0 text-warning" />
             <div className="min-w-0">
               <p className="text-lg font-bold leading-none tabular-nums">{streak}</p>
-              <p className="text-xs text-muted-foreground">{streak === 1 ? "día en fila" : "días en fila"}</p>
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                {streak === 1 ? "día en fila" : "días en fila"}
+                <InfoTip label="Qué es la racha" align="start">
+                  Días seguidos, hasta hoy, en los que registraste comidas y te mantuviste dentro de
+                  tu objetivo de carbs. Se corta si un día te pasás o no cargás nada.
+                </InfoTip>
+              </p>
             </div>
           </div>
           {adherence !== null && (
@@ -188,7 +202,13 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
               <Target className={cn("size-6 shrink-0", adherence >= 80 ? "text-success" : "text-warning")} />
               <div className="min-w-0">
                 <p className="text-lg font-bold leading-none tabular-nums">{adherence}%</p>
-                <p className="text-xs text-muted-foreground">adherencia semana</p>
+                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                  adherencia semana
+                  <InfoTip label="Qué es la adherencia" align="end">
+                    Porcentaje de días de esta semana en los que cumpliste tu objetivo de carbs. Es
+                    tu constancia: apuntá a 80% o más.
+                  </InfoTip>
+                </p>
               </div>
             </div>
           )}
@@ -209,6 +229,13 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
             unit=" kcal"
             note={record.meals.length > 0 ? (kcalLeft >= 0 ? `Te quedan ${kcalLeft} kcal` : `Te pasaste ${-kcalLeft} kcal`) : undefined}
             noteTone={kcalLeft >= 0 ? "muted" : "warning"}
+            info={
+              <InfoTip label="Cómo se cuentan las calorías" align="start">
+                Es tu objetivo de energía del día según el plan. El entrenamiento se registra aparte
+                y <span className="font-semibold">no</span> te suma calorías acá, para no romper el
+                déficit.
+              </InfoTip>
+            }
           />
           <MacroBar label="Proteína" value={totals.protein} target={targets.protein} unit="g" />
           <MacroBar label="Grasa" value={totals.fat} target={targets.fat} unit="g" />
@@ -220,6 +247,12 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
             invert
             note={record.meals.length > 0 ? (carbsLeft >= 0 ? `Te quedan ${carbsLeft} g de carbs` : `Te pasaste ${-carbsLeft} g de carbs`) : undefined}
             noteTone={carbsLeft >= 0 ? "success" : "warning"}
+            info={
+              <InfoTip label="Qué son los carbs netos" align="start">
+                Carbohidratos netos = carbohidratos totales − fibra. Son los que realmente impactan
+                la cetosis. En keto se apunta a mantenerlos bajos (tu objetivo: {targets.carbs} g).
+              </InfoTip>
+            }
           />
         </div>
         {onTarget && (
@@ -326,7 +359,13 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
 
                 {adjustId === meal.id && (
                   <div className="flex flex-col gap-3 border-t border-border bg-background/40 p-3">
-                    <p className="text-[11px] font-medium text-muted-foreground">Graduá lo que realmente comiste:</p>
+                    <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                      Graduá lo que realmente comiste:
+                      <InfoTip label="Cómo graduar el consumo" align="start">
+                        Si no te terminaste una porción, ajustá el porcentaje o los gramos reales. Los
+                        macros del día se recalculan según lo que de verdad comiste.
+                      </InfoTip>
+                    </p>
                     {meal.items.map((it) => {
                       const f = it.consumed ?? 1
                       return (
@@ -489,6 +528,9 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, isToda
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
         />
       </section>
+
+      {/* Entrenamiento (pesas / correr / cardio) */}
+      <WorkoutLog workouts={record.workouts ?? []} weightKg={weightKg} onChange={updateWorkouts} />
 
       {/* Suplementos */}
       <section className="rounded-xl border border-border bg-card p-4">

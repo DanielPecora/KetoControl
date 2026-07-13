@@ -101,6 +101,7 @@ export default function Page() {
             record={record}
             updateDay={guardedUpdate}
             targets={plan.targets}
+            weightKg={Number(String(plan.profile.peso).replace(",", ".")) || 80}
             isToday={isToday}
             onPrevDay={() => setSelectedDate(addDays(selectedDate, -1))}
             onNextDay={() => !isToday && setSelectedDate(addDays(selectedDate, 1))}
