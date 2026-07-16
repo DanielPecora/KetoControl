@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import {
   Scale,
   Camera,
+  ImagePlus,
   Ruler,
   Plus,
   Trash2,
@@ -42,7 +43,8 @@ function n(v: string): number {
 
 export function TabProgreso({ today, profileId }: Props) {
   const { entries, ready, upsertEntry, removeEntry } = useProgress(profileId)
-  const photoRef = useRef<HTMLInputElement>(null)
+  const photoRef = useRef<HTMLInputElement>(null) // galería (sin capture)
+  const cameraRef = useRef<HTMLInputElement>(null) // cámara (capture)
 
   const currentWeek = Math.max(1, Math.min(PLAN_WEEKS, planWeek(today)))
   const [showForm, setShowForm] = useState(false)
@@ -62,8 +64,6 @@ export function TabProgreso({ today, profileId }: Props) {
   const totalDiff = lastWeight - baseWeight
 
   const photos = entries.filter((e) => e.photo)
-  const firstPhoto = photos[0]
-  const lastPhoto = photos[photos.length - 1]
 
   function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -203,19 +203,12 @@ export function TabProgreso({ today, profileId }: Props) {
       {/* Resumen de entrenamiento por semana (derivado de los días) */}
       <TrainingSummary profileId={profileId} today={today} />
 
-      {/* Comparación de fotos */}
-      {firstPhoto && lastPhoto && firstPhoto.id !== lastPhoto.id && (
-        <section className="rounded-xl border border-border bg-card p-4">
-          <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Antes / Ahora</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <ComparePhoto label={`Semana ${firstPhoto.week}`} src={firstPhoto.photo!} onClick={() => setLightbox(firstPhoto.photo)} />
-            <ComparePhoto label={`Semana ${lastPhoto.week}`} src={lastPhoto.photo!} onClick={() => setLightbox(lastPhoto.photo)} />
-          </div>
-        </section>
-      )}
+      {/* Comparador de fotos: elegís qué dos semanas enfrentar */}
+      {photos.length >= 2 && <PhotoCompare photos={photos} onOpen={setLightbox} />}
 
       {/* Botón / formulario para registrar */}
-      <input ref={photoRef} type="file" accept="image/*" capture="environment" onChange={handlePhoto} className="hidden" />
+      <input ref={photoRef} type="file" accept="image/*" onChange={handlePhoto} className="hidden" />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handlePhoto} className="hidden" />
 
       {!showForm ? (
         <Button onClick={openForm} size="lg" className="h-14 w-full text-base">
@@ -264,12 +257,20 @@ export function TabProgreso({ today, profileId }: Props) {
                 </button>
               </div>
             ) : (
-              <button
-                onClick={() => photoRef.current?.click()}
-                className="flex h-24 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-primary hover:text-primary"
-              >
-                <Camera className="size-6" /> Agregar foto
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => photoRef.current?.click()}
+                  className="flex h-24 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-primary hover:text-primary"
+                >
+                  <ImagePlus className="size-6" /> Subir de galería
+                </button>
+                <button
+                  onClick={() => cameraRef.current?.click()}
+                  className="flex h-24 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-primary hover:text-primary"
+                >
+                  <Camera className="size-6" /> Tomar foto
+                </button>
+              </div>
             )}
           </div>
 
@@ -446,13 +447,77 @@ function SummaryCard({
   )
 }
 
-function ComparePhoto({ label, src, onClick }: { label: string; src: string; onClick: () => void }) {
+// Comparador: elegís dos registros con foto y los ves lado a lado, con la
+// diferencia de peso entre ambos. Por defecto: primera vs última foto.
+function PhotoCompare({ photos, onOpen }: { photos: ProgressEntry[]; onOpen: (src: string) => void }) {
+  const [leftId, setLeftId] = useState(photos[0].id)
+  const [rightId, setRightId] = useState(photos[photos.length - 1].id)
+
+  const left = photos.find((p) => p.id === leftId) ?? photos[0]
+  const right = photos.find((p) => p.id === rightId) ?? photos[photos.length - 1]
+  const diff = left.weight > 0 && right.weight > 0 ? right.weight - left.weight : null
+
   return (
-    <button onClick={onClick} className="flex flex-col gap-1">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={label} className="aspect-[3/4] w-full rounded-lg object-cover" />
-      <span className="text-center text-xs text-muted-foreground">{label}</span>
-    </button>
+    <section className="rounded-xl border border-border bg-card p-4">
+      <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Comparar fotos</h2>
+      <div className="grid grid-cols-2 gap-3">
+        <PhotoSide entry={left} photos={photos} onSelect={setLeftId} onOpen={onOpen} />
+        <PhotoSide entry={right} photos={photos} onSelect={setRightId} onOpen={onOpen} />
+      </div>
+      {diff !== null && diff !== 0 && (
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-sm font-medium">
+          {diff < 0 ? (
+            <TrendingDown className="size-4 text-success" />
+          ) : (
+            <TrendingUp className="size-4 text-warning" />
+          )}
+          <span className={cn("tabular-nums", diff < 0 ? "text-success" : "text-warning")}>
+            {diff > 0 ? "+" : ""}
+            {Math.round(diff * 10) / 10} kg
+          </span>
+          <span className="text-muted-foreground">
+            entre Sem {left.week} y Sem {right.week}
+          </span>
+        </p>
+      )}
+    </section>
+  )
+}
+
+function PhotoSide({
+  entry,
+  photos,
+  onSelect,
+  onOpen,
+}: {
+  entry: ProgressEntry
+  photos: ProgressEntry[]
+  onSelect: (id: string) => void
+  onOpen: (src: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <select
+        value={entry.id}
+        onChange={(e) => onSelect(e.target.value)}
+        className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs font-medium outline-none focus:ring-2 focus:ring-ring"
+      >
+        {photos.map((p) => (
+          <option key={p.id} value={p.id}>
+            Semana {p.week}
+            {p.weight > 0 ? ` · ${p.weight} kg` : ""}
+          </option>
+        ))}
+      </select>
+      <button onClick={() => onOpen(entry.photo!)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={entry.photo!}
+          alt={`Semana ${entry.week}`}
+          className="aspect-[3/4] w-full rounded-lg object-cover"
+        />
+      </button>
+    </div>
   )
 }
 
