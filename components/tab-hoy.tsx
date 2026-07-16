@@ -6,6 +6,7 @@ import { MacroBar } from "@/components/macro-bar"
 import { QuickLog } from "@/components/quick-log"
 import { MealForm } from "@/components/meal-form"
 import { WorkoutLog } from "@/components/workout-log"
+import { ConsistencyCard } from "@/components/consistency-card"
 import { InfoTip } from "@/components/info-tip"
 import {
   type DayRecord,
@@ -49,7 +50,7 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, weight
   const [undo, setUndo] = useState<{ meal: Meal; index: number } | null>(null)
   const [stepsDraft, setStepsDraft] = useState<string | null>(null)
   const totals = dayTotals(record)
-  const { frequent, streak, adherence } = useDailyInsights(userId, today, targets.carbs)
+  const { frequent, streak, consistency } = useDailyInsights(userId, today, targets)
 
   // carga rápida: un toque suma un alimento frecuente a la ventana de la hora actual
   function quickAdd(f: QuickFood) {
@@ -197,16 +198,16 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, weight
               </p>
             </div>
           </div>
-          {adherence !== null && (
+          {consistency !== null && (
             <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-3">
-              <Target className={cn("size-6 shrink-0", adherence >= 80 ? "text-success" : "text-warning")} />
+              <Target className={cn("size-6 shrink-0", consistency >= 80 ? "text-success" : "text-warning")} />
               <div className="min-w-0">
-                <p className="text-lg font-bold leading-none tabular-nums">{adherence}%</p>
+                <p className="text-lg font-bold leading-none tabular-nums">{consistency}%</p>
                 <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  adherencia semana
-                  <InfoTip label="Qué es la adherencia" align="end">
-                    Porcentaje de días de esta semana en los que cumpliste tu objetivo de carbs. Es
-                    tu constancia: apuntá a 80% o más.
+                  consistencia semana
+                  <InfoTip label="Qué es la consistencia" align="end">
+                    Promedio de tu puntaje diario en la semana, combinando todos los parámetros del
+                    plan (cetosis como pilar). Apuntá a 80% o más.
                   </InfoTip>
                 </p>
               </div>
@@ -261,6 +262,9 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, weight
           </p>
         )}
       </section>
+
+      {/* Consistencia del día (todos los parámetros, cetosis como pilar) */}
+      <ConsistencyCard record={record} targets={targets} hasData={record.meals.length > 0} />
 
       {/* Comidas registradas */}
       {record.meals.length === 0 && (

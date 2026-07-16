@@ -1,7 +1,8 @@
 "use client"
 
 import { useMemo } from "react"
-import { type FoodItem, PLAN_START, addDays, planWeek, dayTotals } from "./keto-data"
+import { type FoodItem, PLAN_START, addDays, planWeek } from "./keto-data"
+import { dayConsistency, type ConsistencyTargets } from "./consistency"
 import { useDaysRange } from "./use-days"
 
 export type QuickFood = {
@@ -13,8 +14,8 @@ export type QuickFood = {
   carbs: number
 }
 
-// Un solo fetch del historial del reto → alimentos frecuentes, racha y adherencia.
-export function useDailyInsights(userId: string | null, today: string, carbsTarget: number) {
+// Un solo fetch del historial del reto → alimentos frecuentes, racha y consistencia.
+export function useDailyInsights(userId: string | null, today: string, targets: ConsistencyTargets) {
   const { store, ready } = useDaysRange(userId, PLAN_START, today)
 
   return useMemo(() => {
@@ -52,12 +53,15 @@ export function useDailyInsights(userId: string | null, today: string, carbsTarg
       cursor = addDays(cursor, -1)
     }
 
-    // ----- adherencia de la semana actual del plan -----
+    // ----- consistencia de la semana actual: promedio del puntaje diario -----
     const wk = planWeek(today)
     const weekDays = Object.keys(store).filter((d) => planWeek(d) === wk && hasMeals(d))
-    const okDays = weekDays.filter((d) => dayTotals(store[d]).carbs <= carbsTarget).length
-    const adherence = weekDays.length ? Math.round((okDays / weekDays.length) * 100) : null
+    const consistency = weekDays.length
+      ? Math.round(
+          weekDays.reduce((acc, d) => acc + dayConsistency(store[d], targets).score, 0) / weekDays.length,
+        )
+      : null
 
-    return { frequent, streak, adherence, ready }
-  }, [store, today, carbsTarget, ready])
+    return { frequent, streak, consistency, ready }
+  }, [store, today, targets, ready])
 }
