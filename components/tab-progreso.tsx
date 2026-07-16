@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   Scale,
   Camera,
@@ -13,6 +13,8 @@ import {
   TrendingUp,
   Check,
   Pencil,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -56,7 +58,7 @@ export function TabProgreso({ today, profileId }: Props) {
   const [energy, setEnergy] = useState("")
   const [exercise, setExercise] = useState("")
   const [notes, setNotes] = useState("")
-  const [lightbox, setLightbox] = useState<string | null>(null)
+  const [lbIndex, setLbIndex] = useState<number | null>(null)
 
   const withWeight = entries.filter((e) => e.weight > 0)
   const baseWeight = withWeight[0]?.weight ?? PROFILE.peso
@@ -64,6 +66,12 @@ export function TabProgreso({ today, profileId }: Props) {
   const totalDiff = lastWeight - baseWeight
 
   const photos = entries.filter((e) => e.photo)
+
+  // abre el carousel en la foto de esa entrada (por id)
+  function openPhoto(id: string) {
+    const i = photos.findIndex((p) => p.id === id)
+    if (i >= 0) setLbIndex(i)
+  }
 
   function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -204,7 +212,7 @@ export function TabProgreso({ today, profileId }: Props) {
       <TrainingSummary profileId={profileId} today={today} />
 
       {/* Comparador de fotos: elegís qué dos semanas enfrentar */}
-      {photos.length >= 2 && <PhotoCompare photos={photos} onOpen={setLightbox} />}
+      {photos.length >= 2 && <PhotoCompare photos={photos} onOpen={openPhoto} />}
 
       {/* Botón / formulario para registrar */}
       <input ref={photoRef} type="file" accept="image/*" onChange={handlePhoto} className="hidden" />
@@ -333,7 +341,7 @@ export function TabProgreso({ today, profileId }: Props) {
                     <img
                       src={e.photo}
                       alt=""
-                      onClick={() => setLightbox(e.photo)}
+                      onClick={() => openPhoto(e.id)}
                       className="size-20 shrink-0 cursor-pointer rounded-lg object-cover"
                     />
                   ) : (
@@ -407,19 +415,119 @@ export function TabProgreso({ today, profileId }: Props) {
         </p>
       )}
 
-      {/* Lightbox de foto */}
-      {lightbox && (
-        <div
-          onClick={() => setLightbox(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={lightbox} alt="Foto de progreso" className="max-h-full max-w-full rounded-lg object-contain" />
-          <button aria-label="Cerrar" className="absolute right-4 top-4 rounded-full bg-background/80 p-2 text-foreground">
-            <X className="size-5" />
+      {/* Carousel de fotos a pantalla completa */}
+      <PhotoCarousel photos={photos} index={lbIndex} onClose={() => setLbIndex(null)} onIndex={setLbIndex} />
+    </div>
+  )
+}
+
+// Visor a pantalla completa con navegación entre todas las fotos: flechas,
+// deslizar (swipe), teclado y puntos. `index` null = cerrado.
+function PhotoCarousel({
+  photos,
+  index,
+  onClose,
+  onIndex,
+}: {
+  photos: ProgressEntry[]
+  index: number | null
+  onClose: () => void
+  onIndex: (i: number) => void
+}) {
+  const touchX = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (index === null) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose()
+      else if (e.key === "ArrowLeft" && index! > 0) onIndex(index! - 1)
+      else if (e.key === "ArrowRight" && index! < photos.length - 1) onIndex(index! + 1)
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [index, photos.length, onClose, onIndex])
+
+  if (index === null) return null
+  const entry = photos[index]
+  if (!entry) return null
+  const atStart = index === 0
+  const atEnd = index === photos.length - 1
+  const go = (i: number) => {
+    if (i >= 0 && i < photos.length) onIndex(i)
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/90" onClick={onClose}>
+      {/* Encabezado con semana / peso */}
+      <div className="flex items-center justify-between p-4 text-white" onClick={(e) => e.stopPropagation()}>
+        <span className="text-sm font-medium">
+          Semana {entry.week}
+          {entry.weight > 0 ? ` · ${entry.weight} kg` : ""}
+          <span className="ml-2 text-white/50">
+            {index + 1}/{photos.length}
+          </span>
+        </span>
+        <button onClick={onClose} aria-label="Cerrar" className="rounded-full bg-white/15 p-2 text-white">
+          <X className="size-5" />
+        </button>
+      </div>
+
+      {/* Imagen + zona de swipe */}
+      <div
+        className="relative flex flex-1 items-center justify-center overflow-hidden px-2"
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => {
+          touchX.current = e.touches[0].clientX
+        }}
+        onTouchEnd={(e) => {
+          if (touchX.current === null) return
+          const dx = e.changedTouches[0].clientX - touchX.current
+          touchX.current = null
+          if (dx > 50) go(index - 1)
+          else if (dx < -50) go(index + 1)
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={entry.photo!}
+          alt={`Semana ${entry.week}`}
+          className="max-h-full max-w-full rounded-lg object-contain"
+        />
+
+        {!atStart && (
+          <button
+            onClick={() => go(index - 1)}
+            aria-label="Foto anterior"
+            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2 text-white active:scale-95"
+          >
+            <ChevronLeft className="size-6" />
           </button>
-        </div>
-      )}
+        )}
+        {!atEnd && (
+          <button
+            onClick={() => go(index + 1)}
+            aria-label="Foto siguiente"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2 text-white active:scale-95"
+          >
+            <ChevronRight className="size-6" />
+          </button>
+        )}
+      </div>
+
+      {/* Puntos de navegación */}
+      <div className="flex items-center justify-center gap-1.5 p-4" onClick={(e) => e.stopPropagation()}>
+        {photos.map((p, i) => (
+          <button
+            key={p.id}
+            onClick={() => go(i)}
+            aria-label={`Ir a la foto ${i + 1}`}
+            className={cn(
+              "size-2 rounded-full transition-colors",
+              i === index ? "bg-white" : "bg-white/40",
+            )}
+          />
+        ))}
+      </div>
     </div>
   )
 }
@@ -449,7 +557,7 @@ function SummaryCard({
 
 // Comparador: elegís dos registros con foto y los ves lado a lado, con la
 // diferencia de peso entre ambos. Por defecto: primera vs última foto.
-function PhotoCompare({ photos, onOpen }: { photos: ProgressEntry[]; onOpen: (src: string) => void }) {
+function PhotoCompare({ photos, onOpen }: { photos: ProgressEntry[]; onOpen: (id: string) => void }) {
   const [leftId, setLeftId] = useState(photos[0].id)
   const [rightId, setRightId] = useState(photos[photos.length - 1].id)
 
@@ -493,7 +601,7 @@ function PhotoSide({
   entry: ProgressEntry
   photos: ProgressEntry[]
   onSelect: (id: string) => void
-  onOpen: (src: string) => void
+  onOpen: (id: string) => void
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -509,7 +617,7 @@ function PhotoSide({
           </option>
         ))}
       </select>
-      <button onClick={() => onOpen(entry.photo!)}>
+      <button onClick={() => onOpen(entry.id)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={entry.photo!}
