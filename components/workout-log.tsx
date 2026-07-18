@@ -6,8 +6,10 @@ import {
   type Workout,
   type WorkoutType,
   type WorkoutIntensity,
+  type StepExerciseKey,
   WORKOUT_TYPES,
   WORKOUT_INTENSITIES,
+  STEP_EXERCISES,
   estimateWorkoutKcal,
   uid,
 } from "@/lib/keto-data"
@@ -31,9 +33,10 @@ type Props = {
   workouts: Workout[]
   weightKg: number // peso actual, para estimar el gasto
   onChange: (updater: (list: Workout[]) => Workout[]) => void
+  onAddSteps: (n: number) => void // sumar pasos equivalentes al día
 }
 
-export function WorkoutLog({ workouts, weightKg, onChange }: Props) {
+export function WorkoutLog({ workouts, weightKg, onChange, onAddSteps }: Props) {
   const [adding, setAdding] = useState(false)
   const [type, setType] = useState<WorkoutType>("pesas")
   const [intensity, setIntensity] = useState<WorkoutIntensity>("intenso")
@@ -247,6 +250,90 @@ export function WorkoutLog({ workouts, weightKg, onChange }: Props) {
           <Plus className="size-4" /> Agregar entrenamiento
         </button>
       )}
+
+      {/* Conversor ejercicio → pasos */}
+      <StepConverter onAddSteps={onAddSteps} />
     </section>
+  )
+}
+
+// Convierte burpees / soga / jumping jacks a pasos equivalentes y los suma al día.
+function StepConverter({ onAddSteps }: { onAddSteps: (n: number) => void }) {
+  const [ex, setEx] = useState<StepExerciseKey>("soga")
+  const [reps, setReps] = useState("")
+  const [added, setAdded] = useState<number | null>(null)
+
+  const meta = STEP_EXERCISES.find((e) => e.key === ex)!
+  const count = Math.max(0, Math.round(Number(reps.replace(",", ".")) || 0))
+  const steps = count * meta.stepsPerRep
+  const unit = meta.repLabel.replace(/s$/, "")
+
+  function add() {
+    if (steps <= 0) return
+    onAddSteps(steps)
+    setAdded(steps)
+    setReps("")
+    setTimeout(() => setAdded(null), 2500)
+  }
+
+  return (
+    <div className="mt-3 rounded-lg border border-border bg-background/50 p-3">
+      <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <Footprints className="size-3.5" /> Convertir a pasos
+      </p>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        {STEP_EXERCISES.map((e) => {
+          const on = ex === e.key
+          return (
+            <button
+              key={e.key}
+              onClick={() => setEx(e.key)}
+              title={e.hint}
+              className={cn(
+                "rounded-lg border px-2 py-2 text-xs font-medium transition-colors",
+                on
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border bg-card text-muted-foreground hover:border-primary/40",
+              )}
+            >
+              {e.label}
+            </button>
+          )
+        })}
+      </div>
+
+      <input
+        inputMode="numeric"
+        value={reps}
+        onChange={(e) => setReps(e.target.value)}
+        placeholder={`Cantidad de ${meta.repLabel}`}
+        className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
+      />
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        {meta.hint} · 1 {unit} ≈ {meta.stepsPerRep} pasos
+      </p>
+
+      <div className="mt-2 flex items-center justify-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm">
+        <Footprints className="size-4 text-primary" />
+        <span className="text-muted-foreground">
+          ≈ <span className="font-bold tabular-nums text-foreground">{steps.toLocaleString("es-AR")}</span> pasos
+        </span>
+      </div>
+
+      <button
+        onClick={add}
+        disabled={steps <= 0}
+        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50"
+      >
+        <Plus className="size-4" /> Sumar a mis pasos de hoy
+      </button>
+
+      {added !== null && (
+        <p className="mt-2 text-center text-xs font-medium text-success">
+          ✓ Sumaste {added.toLocaleString("es-AR")} pasos al día
+        </p>
+      )}
+    </div>
   )
 }

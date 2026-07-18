@@ -100,6 +100,23 @@ export function estimateWorkoutKcal(
   return Math.max(0, Math.round(met * weightKg * (minutes / 60)))
 }
 
+// ---------- conversión ejercicio → pasos ----------
+// Pasos equivalentes por repetición. El ratio es ~independiente del peso porque
+// las kcal por rep y por paso escalan igual con el peso corporal.
+export type StepExerciseKey = "soga" | "burpee" | "jumpingjack"
+
+export const STEP_EXERCISES: {
+  key: StepExerciseKey
+  label: string
+  stepsPerRep: number
+  repLabel: string // unidad: "saltos", "reps"…
+  hint: string
+}[] = [
+  { key: "soga", label: "Soga", stepsPerRep: 4, repLabel: "saltos", hint: "~100 saltos por minuto" },
+  { key: "burpee", label: "Burpees", stepsPerRep: 20, repLabel: "reps", hint: "~15 por minuto" },
+  { key: "jumpingjack", label: "Jumping jacks", stepsPerRep: 6, repLabel: "reps", hint: "~50 por minuto" },
+]
+
 export type DayRecord = {
   date: string // YYYY-MM-DD
   meals: Meal[]

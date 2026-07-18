@@ -534,7 +534,12 @@ export function TabHoy({ date, today, userId, record, updateDay, targets, weight
       </section>
 
       {/* Entrenamiento (pesas / correr / cardio) */}
-      <WorkoutLog workouts={record.workouts ?? []} weightKg={weightKg} onChange={updateWorkouts} />
+      <WorkoutLog
+        workouts={record.workouts ?? []}
+        weightKg={weightKg}
+        onChange={updateWorkouts}
+        onAddSteps={(n) => updateDay(date, (rec) => ({ ...rec, steps: Math.max(0, (rec.steps || 0) + n) }))}
+      />
 
       {/* Suplementos */}
       <section className="rounded-xl border border-border bg-card p-4">
