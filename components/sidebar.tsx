@@ -10,6 +10,7 @@ import {
   Sprout,
   LayoutGrid,
   CalendarRange,
+  Activity,
   UserRound,
   ChefHat,
   Menu,
@@ -33,6 +34,7 @@ export type TabKey =
   | "dia1"
   | "calendario"
   | "semana"
+  | "analisis"
   | "cargardieta"
   | "perfil"
   | "ajustes"
@@ -63,6 +65,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { key: "calendario", label: "Calendario 12 semanas", icon: LayoutGrid },
       { key: "semana", label: "Resumen semanal", icon: CalendarRange },
+      { key: "analisis", label: "Análisis", icon: Activity },
     ],
   },
   {

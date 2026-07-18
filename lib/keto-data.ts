@@ -108,6 +108,7 @@ export type DayRecord = {
   supplements: Supplements
   notes: string
   workouts?: Workout[] // opcional: días previos guardados no lo tienen
+  weight?: number // kg, pesaje diario opcional (para tendencia y promedio de 7 días)
 }
 
 export const EATING_WINDOWS = [

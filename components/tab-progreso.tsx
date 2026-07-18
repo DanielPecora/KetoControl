@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import {
   type ProgressEntry,
   type MeasureKey,
+  type DayRecord,
   MEASURE_FIELDS,
   PROFILE,
   PLAN_WEEKS,
@@ -27,9 +28,11 @@ import {
   planCellDate,
   parseISO,
   formatCorto,
+  addDays,
   uid,
 } from "@/lib/keto-data"
 import { useProgress } from "@/lib/use-progress"
+import { useToday, useDaysRange } from "@/lib/use-days"
 import { PortionStepper } from "@/components/portion-stepper"
 import { TrainingSummary } from "@/components/training-summary"
 import { cn } from "@/lib/utils"
@@ -204,6 +207,9 @@ export function TabProgreso({ today, profileId }: Props) {
           icon={totalDiff < 0 ? TrendingDown : totalDiff > 0 ? TrendingUp : undefined}
         />
       </section>
+
+      {/* Peso diario: pesaje de hoy + últimos 7 días */}
+      <DailyWeight profileId={profileId} today={today} />
 
       {/* Gráfico de peso */}
       {withWeight.length >= 2 && <WeightChart entries={withWeight} />}
@@ -529,6 +535,80 @@ function PhotoCarousel({
         ))}
       </div>
     </div>
+  )
+}
+
+// Pesaje diario: guarda el peso de hoy en el registro del día y muestra los últimos 7 con su promedio.
+function DailyWeight({ profileId, today }: { profileId: string; today: string }) {
+  const { record, updateDay } = useToday(profileId, today)
+  const { store } = useDaysRange(profileId, addDays(today, -6), today)
+  const [val, setVal] = useState("")
+
+  const savedToday = record.weight ?? 0
+
+  function save() {
+    const w = n(val)
+    if (w <= 0) return
+    updateDay(today, (rec) => ({ ...rec, weight: w }))
+    setVal("")
+  }
+
+  // últimos 7 días (hoy sale del estado optimista de useToday)
+  const dates: string[] = []
+  for (let i = 6; i >= 0; i--) dates.push(addDays(today, -i))
+  const recent = dates
+    .map((d) => ({ date: d, kg: d === today ? savedToday : (store[d] as DayRecord | undefined)?.weight ?? 0 }))
+    .filter((x) => x.kg > 0)
+  const avg7 = recent.length ? recent.reduce((a, b) => a + b.kg, 0) / recent.length : null
+
+  return (
+    <section className="rounded-xl border border-border bg-card p-4">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+          <Scale className="size-4" /> Peso de hoy
+        </h2>
+        {avg7 !== null && (
+          <span className="text-xs text-muted-foreground">
+            prom. 7d <span className="font-bold tabular-nums text-foreground">{Math.round(avg7 * 10) / 10} kg</span>
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-end gap-2">
+        <div className="flex-1">
+          <LabeledInput
+            label={savedToday > 0 ? `Hoy: ${savedToday} kg (editar)` : "Peso en ayunas (kg)"}
+            value={val}
+            onChange={setVal}
+            inputMode="decimal"
+            placeholder={savedToday > 0 ? String(savedToday) : "0.0"}
+          />
+        </div>
+        <Button onClick={save} disabled={n(val) <= 0} className="h-9">
+          <Check className="size-4" /> Guardar
+        </Button>
+      </div>
+
+      {recent.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {recent.map((r) => (
+            <span
+              key={r.date}
+              className={cn(
+                "rounded-md px-2 py-1 text-[11px] font-medium tabular-nums",
+                r.date === today ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+              )}
+            >
+              {r.date.slice(8, 10)}/{r.date.slice(5, 7)} · {r.kg}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+        Pesate todos los días apenas te levantás, en ayunas. El promedio de 7 días es más confiable que un día suelto.
+      </p>
+    </section>
   )
 }
 

@@ -12,6 +12,7 @@ import { TabSuplementos } from "@/components/tab-suplementos"
 import { TabDia1 } from "@/components/tab-dia1"
 import { TabPlan } from "@/components/tab-plan"
 import { TabSemana } from "@/components/tab-semana"
+import { TabAnalisis } from "@/components/tab-analisis"
 import { TabPerfil } from "@/components/tab-perfil"
 import { TabCargarDieta } from "@/components/tab-cargar-dieta"
 import { TabAjustes } from "@/components/tab-ajustes"
@@ -117,6 +118,7 @@ export default function Page() {
         {tab === "dia1" && <TabDia1 userId={userId!} />}
         {tab === "calendario" && <TabPlan userId={userId!} today={today} onPickDay={pickDay} />}
         {tab === "semana" && <TabSemana userId={userId!} today={today} onPickDay={pickDay} />}
+        {tab === "analisis" && <TabAnalisis userId={userId!} today={today} plan={plan} />}
         {tab === "cargardieta" && <TabCargarDieta plan={plan} updatePlan={updatePlan} />}
         {tab === "perfil" && <TabPerfil userId={userId!} today={today} plan={plan} updatePlan={updatePlan} />}
         {tab === "ajustes" && <TabAjustes fontSize={fontSize} setFont={setFont} />}
