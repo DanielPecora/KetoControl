@@ -1,0 +1,68 @@
+{
+  "workbench.colorCustomizations": {
+    "editor.background": "#1c3a28",
+    "editorGutter.background": "#1c3a28",
+    "editor.lineHighlightBackground": "#264a34",
+    "editor.selectionBackground": "#3d8a5c66",
+    "editorWidget.background": "#16301f",
+    "editorSuggestWidget.background": "#16301f",
+
+    "sideBar.background": "#16301f",
+    "sideBar.foreground": "#cfe8d8",
+    "sideBar.border": "#3f7856",
+    "sideBarSectionHeader.background": "#132a1b",
+    "sideBarSectionHeader.foreground": "#a8d5b8",
+    "sideBarTitle.foreground": "#cfe8d8",
+
+    "activityBar.background": "#112719",
+    "activityBar.border": "#3f7856",
+    "activityBar.foreground": "#b9e2c8",
+    "activityBar.inactiveForeground": "#6d8f79",
+    "activityBarBadge.background": "#3d9960",
+    "activityBarBadge.foreground": "#08160d",
+
+    "titleBar.activeBackground": "#132a1b",
+    "titleBar.activeForeground": "#cfe8d8",
+    "titleBar.inactiveBackground": "#112719",
+    "titleBar.border": "#3f7856",
+
+    "statusBar.background": "#2a5c3e",
+    "statusBar.foreground": "#e3f3e8",
+    "statusBar.border": "#4f8a66",
+    "statusBar.noFolderBackground": "#2a5c3e",
+    "statusBarItem.remoteBackground": "#1f4a31",
+
+    "panel.background": "#16301f",
+    "panel.border": "#3f7856",
+    "panelTitle.activeForeground": "#cfe8d8",
+    "terminal.background": "#16301f",
+    "terminal.foreground": "#d7ede0",
+
+    "tab.activeBackground": "#1c3a28",
+    "tab.activeForeground": "#eaf6ee",
+    "tab.inactiveBackground": "#16301f",
+    "tab.inactiveForeground": "#8aa896",
+    "tab.activeBorderTop": "#57c07e",
+    "tab.border": "#0f2416",
+    "editorGroupHeader.tabsBackground": "#132a1b",
+
+    "list.activeSelectionBackground": "#2f7a4d",
+    "list.activeSelectionForeground": "#ffffff",
+    "list.inactiveSelectionBackground": "#234a31",
+    "list.hoverBackground": "#22432e",
+
+    "input.background": "#132a1b",
+    "input.foreground": "#e3f3e8",
+    "dropdown.background": "#132a1b",
+    "button.background": "#3d9960",
+    "button.foreground": "#08160d",
+    "focusBorder": "#4faa72",
+
+    "editorLineNumber.foreground": "#5b8a6c",
+    "editorLineNumber.activeForeground": "#b9e2c8",
+    "editorIndentGuide.background1": "#2b5138",
+    "scrollbarSlider.background": "#3d8a5c40",
+    "scrollbarSlider.hoverBackground": "#3d8a5c66",
+    "minimap.background": "#16301f"
+  }
+}
