@@ -9,26 +9,51 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 })
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  'https://keto-control-dato414s-projects.vercel.app'
+
+const TITLE = 'Keto Control — Plan 12 Semanas'
+const DESCRIPTION = 'Seguimiento de dieta cetogénica estricta de 12 semanas'
+
 export const metadata: Metadata = {
-  title: 'Keto Daniel — Plan 12 Semanas',
-  description: 'Seguimiento de dieta cetogénica estricta de 12 semanas',
-  generator: 'v0.app',
-  icons: {
-    icon: [
+  metadataBase: new URL(SITE_URL),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    locale: 'es_AR',
+    url: '/',
+    siteName: 'Keto Control',
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [
       {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'Keto Control',
       },
     ],
-    apple: '/apple-icon.png',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ['/og-image.png'],
+  },
+  icons: {
+    icon: [
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: 'Keto Control',
+    statusBarStyle: 'black-translucent',
   },
 }
 
