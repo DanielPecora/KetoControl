@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Leaf, LogIn, UserPlus, Loader2 } from "lucide-react"
+import Image from "next/image"
+import { LogIn, UserPlus, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/use-auth"
 
@@ -30,11 +31,17 @@ export function LoginScreen() {
   return (
     <main className="mx-auto flex min-h-svh max-w-[430px] flex-col justify-center gap-6 px-6">
       <div className="flex flex-col items-center gap-3 text-center">
-        <div className="flex size-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-          <Leaf className="size-8" />
-        </div>
+        <h1>
+          <Image
+            src="/logo-mark.png"
+            alt="Keto Control"
+            width={440}
+            height={204}
+            priority
+            className="h-auto w-50"
+          />
+        </h1>
         <div>
-          <h1 className="text-2xl font-bold">Plan Keto</h1>
           <p className="text-sm text-muted-foreground">
             {mode === "entrar" ? "Entrá con tu nombre y PIN" : "Creá tu acceso con nombre y PIN"}
           </p>

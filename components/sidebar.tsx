@@ -15,12 +15,12 @@ import {
   ChefHat,
   Menu,
   X,
-  Leaf,
   Home,
   LogOut,
   Upload,
   Settings,
 } from "lucide-react"
+import Image from "next/image"
 import { cn } from "@/lib/utils"
 
 export type TabKey =
@@ -139,9 +139,13 @@ export function Sidebar({
         {/* Header: usuario actual */}
         <div className="flex items-center justify-between border-b border-border px-4 py-4">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Leaf className="size-5" />
-            </div>
+            <Image
+              src="/icon-192.png"
+              alt="Keto Control"
+              width={192}
+              height={192}
+              className="size-9 shrink-0 rounded-lg"
+            />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold leading-tight">{userName}</p>
               <p className="text-xs text-muted-foreground leading-tight">Plan Keto</p>
