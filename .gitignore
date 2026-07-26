@@ -16,3 +16,6 @@ node_modules
 
 # Tooling local (gentle-ai)
 .atl/
+
+# Build artifacts — regenerated on every compile, never worth versioning
+tsconfig.tsbuildinfo
